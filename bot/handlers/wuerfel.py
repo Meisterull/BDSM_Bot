@@ -124,7 +124,8 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             parse_mode="Markdown",
             reply_markup=keyboard,
         )
-        logger.info("Würfel-Aufgabe generiert (Kategorie: %s)", kategorie)
+        logger.info("Würfel-Aufgabe generiert.")
+        logger.debug("Würfel-Aufgabe – Kategorie: %s", kategorie)
     except Exception as e:
         logger.error("Fehler bei Würfel-Aufgabe: %s", e)
         await update.message.reply_text(t("WUERFEL_FEHLER"))
@@ -191,4 +192,5 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await query.message.reply_text(
         t("WUERFEL_ERTEILT", kategorie=kategorie_logik.anzeige_name(kategorie)), parse_mode="Markdown",
     )
-    logger.info("Würfel-Aufgabe als echter Task gespeichert (Kategorie: %s)", kategorie)
+    logger.info("Würfel-Aufgabe als echter Task gespeichert.")
+    logger.debug("Würfel-Task – Kategorie: %s", kategorie)

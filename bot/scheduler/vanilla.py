@@ -109,7 +109,8 @@ async def _impuls_fuer(bot: Bot, rolle: str, profil: dict, partner_profil: dict,
                                quelle="vanilla_impuls", user_id=rolle, extra={"erteilt_von": "stimme"})
     from bot import state
     state.add_message(chat_id, "assistant", text)
-    logger.info("Vanilla-Impuls gesendet (%s, Kategorien: %s).", rolle, kategorien)
+    logger.info("Vanilla-Impuls gesendet (%s, %d Kategorie(n)).", rolle, len(kategorien or []))
+    logger.debug("Vanilla-Impuls – Kategorien: %s", kategorien)
     return True
 
 
@@ -233,7 +234,8 @@ async def wochenplan_senden(bot: Bot, thema: str = "") -> bool:
                      "inhalt": text[:4000], "erstellt_am": datetime.now(timezone.utc).isoformat()})])
     except Exception:
         logger.exception("Vanilla-Wochenplan nicht speicherbar")
-    logger.info("Vanilla-Wochenplan gesendet (Thema: %s).", thema or "–")
+    logger.info("Vanilla-Wochenplan gesendet.")
+    logger.debug("Vanilla-Wochenplan – Thema: %s", thema or "–")
     return True
 
 

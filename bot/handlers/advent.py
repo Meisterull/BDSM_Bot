@@ -252,4 +252,5 @@ async def oeffne_tuerchen(bot) -> None:
     if tuer >= 24:
         logger.info("Adventskalender abgeschlossen 🎄")
     else:
-        logger.info("Advent-Türchen %d geöffnet (Kategorie %s)", tuer, kategorie)
+        logger.info("Advent-Türchen %d geöffnet.", tuer)
+        logger.debug("Advent-Türchen %d – Kategorie %s", tuer, kategorie)

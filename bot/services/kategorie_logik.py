@@ -121,7 +121,8 @@ _MERKMALE: dict[str, str] = {
     "Objektifizierung":     "die Sub-Seite wird als Gegenstand benutzt (Möbel, Ablage, Halter)",
     "Dienst":               "die Sub-Seite bedient oder arbeitet für die Dom-Seite (Haushalt, Servieren, "
                             "Massage, Besorgungen)",
-    "Bestrafung":           "eine Strafe für ein Vergehen",
+    # Auch die Strafe aus Lust zählt (Log 09.12.2026: Der Tagesvorschlag erfindet kein Vergehen mehr).
+    "Bestrafung":           "eine Strafe – für ein Vergehen oder einfach, weil es gefällt",
 }
 
 
@@ -1062,8 +1063,9 @@ async def record_domina_praeferenz(kategorien: list, signal: str, thema_pause: b
                 praef[betroffen] = dict(praef.get(betroffen) or {"positiv": 0, "negativ": 0},
                                         **{FELD_PAUSE_BIS: pause_bis})
     await qdrant.patch_profile_fields("domina", {"kategorie_praeferenzen": praef})
-    logger.info("Domina-Präferenz: %s +%d für %s%s", bucket, amount, ", ".join(kategorien),
+    logger.info("Domina-Präferenz: %s +%d für %d Kategorie(n)%s", bucket, amount, len(kategorien),
                 f" (Themen-Pause {THEMA_PAUSE_TAGE} Tage)" if thema_pause and bucket == "negativ" else "")
+    logger.debug("Domina-Präferenz %s – Kategorien: %s", bucket, ", ".join(kategorien))
 
 
 def top_kategorien(sklave_profil: dict, min_signal: int = 2) -> list[str]:

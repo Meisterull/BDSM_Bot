@@ -102,7 +102,8 @@ async def sende_vorschlag(bot, tage: int) -> bool:
     await qdrant.patch_profile_fields(
         "domina", {"luecke_letzter_vorschlag_am": datetime.now(timezone.utc).isoformat()}
     )
-    logger.info("Lücken-Vorschlag an Domina gesendet (Kategorie: %s, %d Tage Ruhe).", kategorie, tage)
+    logger.info("Lücken-Vorschlag an Domina gesendet (%d Tage Ruhe).", tage)
+    logger.debug("Lücken-Vorschlag – Kategorie: %s", kategorie)
     return True
 
 

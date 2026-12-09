@@ -229,7 +229,8 @@ async def wuerfel_idee(bot, rolle: str, kategorie: str | None = None) -> dict:
     paar = paare.paar_im_kontext()
     await telegram_helper.send_an(bot, paar, rolle, t("VANILLA_WUERFEL_PREFIX") + text)
     state.add_message(paar.chat_id(rolle), "assistant", text)
-    logger.info("Vanilla-Würfel (%s): Kategorie %s", rolle, kategorie)
+    logger.info("Vanilla-Würfel (%s) gewürfelt.", rolle)
+    logger.debug("Vanilla-Würfel (%s): Kategorie %s", rolle, kategorie)
     return {"ok": True, "kategorie": kategorie_logik.anzeige_name(kategorie), "text": text}
 
 

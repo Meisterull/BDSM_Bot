@@ -254,6 +254,6 @@ async def starte_faellige(bot) -> None:
               datum=datum.strftime("%d.%m.%Y"), uebersicht=uebersicht),
             parse_mode="Markdown",
         )
-        logger.info("Event-Arc gestartet: %s (Finale %s, %d Tage)",
-                    plan.get("thema"), datum, len(tage))
+        logger.info("Event-Arc gestartet (Finale %s, %d Tage)", datum, len(tage))
+        logger.debug("Event-Arc – Thema: %s", plan.get("thema"))
         return  # max. einen pro Tag starten (es kann eh nur ein Arc aktiv sein)

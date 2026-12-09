@@ -257,7 +257,8 @@ async def _wortgetreu_umstellen(quelltext: str) -> str:
             funde.append(f"„{rollen.sub()['nom']} …“ statt ‚du‘")
         if not funde:
             return text
-        logger.info("Wortgetreue Umstellung mit Zusätzen (Versuch %d): %s", versuch, funde)
+        logger.info("Wortgetreue Umstellung mit Zusätzen (Versuch %d, %d Fund(e)).", versuch, len(funde))
+        logger.debug("Wortgetreue Umstellung – Funde: %s", funde)
         hinweis = "; ".join(funde)
     logger.info("Wortgetreue Umstellung nicht ohne Zusätze – ihr Text geht wörtlich raus.")
     return quelltext
@@ -476,7 +477,9 @@ async def _netz_rueckfrage(update: Update, chat_id: str, inhalt: str, funde: lis
     await update.message.reply_text(
         t("COACH_NETZ_FRAGE", sub_akk=rollen.sub()["label_akk"], funde="; ".join(funde), inhalt=inhalt),
         reply_markup=buttons)
-    logger.info("Prüf-Netz: Weitergabe zurückgehalten (%s): %s", kennung, funde)
+    # Die Funde zitieren ihre Sprachnachricht → nur auf DEBUG (Log 08.12.2026).
+    logger.info("Prüf-Netz: Weitergabe zurückgehalten (%s, %d Fund(e)).", kennung, len(funde))
+    logger.debug("Prüf-Netz-Funde (%s): %s", kennung, funde)
 
 
 async def callback_sn_netz(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

@@ -72,8 +72,8 @@ async def schlage_vor(bot, naechster_task: dict, vorheriges_gefuehl: str, stimmu
             parse_mode="Markdown",
             reply_markup=_buttons(naechster_id),
         )
-        logger.info("Adaptive Kette: Anpassungs-Vorschlag an Domina gesendet (Task %s, %s).",
-                    naechster_id, stimmung)
+        logger.info("Adaptive Kette: Anpassungs-Vorschlag an Domina gesendet (Task %s).", naechster_id)
+        logger.debug("Adaptive Kette – Stimmung: %s", stimmung)
         return True
     except Exception:
         logger.exception("Adaptive Kette: Vorschlag fehlgeschlagen")

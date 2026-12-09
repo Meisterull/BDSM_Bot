@@ -407,7 +407,8 @@ Letzte Aufgaben-Kategorien (zur Abwechslung): {', '.join(letzte_kategorien) if l
     # Auftrag; es gilt der Entwurf mit weniger Verstößen (der erste bei Gleichstand).
     maengel = _vielfalt_maengel(plan, verlauf, pausiert)
     if maengel:
-        logger.info("Wochenplan wiederholt die Vorwochen (%s) – generiere einmal neu.", "; ".join(maengel))
+        logger.info("Wochenplan wiederholt die Vorwochen (%d Fund(e)) – generiere einmal neu.", len(maengel))
+        logger.debug("Wochenplan-Wiederholungen: %s", "; ".join(maengel))
         nachbessern = ("\n\nDein erster Entwurf hat die Regeln zu den letzten Wochenplänen verletzt: "
                        + "; ".join(maengel) + ". Schreib den Plan neu und besetze diese Tage anders.\n")
         try:
@@ -422,7 +423,8 @@ Letzte Aufgaben-Kategorien (zur Abwechslung): {', '.join(letzte_kategorien) if l
             if len(rest) < len(maengel):
                 plan = neu
                 if rest:
-                    logger.info("Wochenplan: Neu-Entwurf gilt, Rest-Verstöße: %s", "; ".join(rest))
+                    logger.info("Wochenplan: Neu-Entwurf gilt, %d Rest-Verstoß/-Verstöße.", len(rest))
+                    logger.debug("Wochenplan – Rest-Verstöße: %s", "; ".join(rest))
     return plan
 
 

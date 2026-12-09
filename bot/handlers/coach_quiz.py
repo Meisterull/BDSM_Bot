@@ -644,8 +644,9 @@ async def _wett_idee_generieren(schwerpunkt: str = "") -> str | None:
     unklar = (["nicht gesagt, worauf er wettet – es bleibt offen, bei welchem Ausgang er gewonnen hat"]
               if _sieger_unklar(idee) else [])
     if funde or unmachbar or unklar:
-        logger.info("Wett-Idee mit Mängeln (%s) – generiere einmal neu.",
-                    "; ".join(funde + unmachbar + unklar))
+        logger.info("Wett-Idee mit Mängeln (%d Form, %d Machbarkeit, Sieger %s) – generiere einmal neu.",
+                    len(funde), len(unmachbar), "unklar" if unklar else "klar")
+        logger.debug("Wett-Idee-Mängel: %s", "; ".join(funde + unmachbar + unklar))
         s = rollen.sub()
         achtung = ("\n\nACHTUNG: Dein letzter Entwurf hatte diese Mängel: "
                    + "; ".join(funde + unmachbar + unklar) + ".")
@@ -675,7 +676,8 @@ async def _wett_idee_generieren(schwerpunkt: str = "") -> str | None:
     if zitiert_aeusserung(idee, aeusserungen):
         rest = rest + ["übernimmt seinen Wortlaut aus dem eigenen Kanal"]
     if rest:
-        logger.info("Wett-Idee auch nach Retry unbrauchbar (%s) – kein Versand.", "; ".join(rest))
+        logger.info("Wett-Idee auch nach Retry unbrauchbar (%d Mangel/Mängel) – kein Versand.", len(rest))
+        logger.debug("Wett-Idee-Mängel nach Retry: %s", "; ".join(rest))
         logger.debug("Verworfene Wett-Idee: %r", idee)
         return None
     return idee

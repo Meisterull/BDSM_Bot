@@ -115,7 +115,8 @@ async def _kurzfassung(kategorie: str, inhalt: str) -> str:
         )
         return (kurz or "").strip()[:800]
     except Exception as e:
-        logger.warning("Kurzfassung für Skill %s fehlgeschlagen: %s", kategorie, e)
+        logger.warning("Kurzfassung für einen Skill fehlgeschlagen: %s", e)
+        logger.debug("Kurzfassung fehlgeschlagen für Skill %s", kategorie)
         return ""
 
 

@@ -68,7 +68,8 @@ async def rollenspiel_vorschlag_job(bot: Bot) -> None:
             return
         from bot.handlers.rollenspiel import _clear_rollenspiel_state
         _clear_rollenspiel_state(s)
-        logger.info("Eingeschlafenes/verwaistes Rollenspiel '%s' auto-beendet.", verwaist_name)
+        logger.info("Eingeschlafenes/verwaistes Rollenspiel auto-beendet.")
+        logger.debug("Auto-beendetes Rollenspiel: %s", verwaist_name)
         try:
             await telegram_helper.send_domina(bot, t("ROLLENSPIEL_AUTO_BEENDET", name=verwaist_name))
         except Exception:
@@ -134,7 +135,8 @@ async def rollenspiel_vorschlag_job(bot: Bot) -> None:
         if basis._nach_llm_verworfen(domina_chat, "Rollenspiel-Vorschlag"):
             return
         await telegram_helper.send_domina(bot, t("ROLLENSPIEL_IDEE", vorschlag=vorschlag), parse_mode="Markdown")
-        logger.info("Rollenspiel-Vorschlag gesendet: %s", szenario["name"])
+        logger.info("Rollenspiel-Vorschlag gesendet.")
+        logger.debug("Rollenspiel-Vorschlag: %s", szenario["name"])
     except Exception as e:
         logger.exception("Fehler beim Rollenspiel-Vorschlag")
 

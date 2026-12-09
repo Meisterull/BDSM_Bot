@@ -92,11 +92,12 @@ async def test_hinweis_ohne_wortlaut():
     with patch.object(st.grok, "simple", mock):
         assert await st._hinweis_an_dom("DATEN", "SYSTEM") == zitat
     assert mock.await_count == 1
-    # ein zweiter Versuch, der sie in der dritten Person anspricht, verliert gegen den ersten
+    # ein zweiter Versuch, der sie in der dritten Person anspricht, verliert gegen den ersten –
+    # aus dem fällt seit D24 (07.12.2026) der Satz, der nur die Antwort wiederholt
     dritte = "Er klingt gedämpft. Vielleicht lässt sie ihn still liegen."
     mock = AsyncMock(side_effect=[zitat, dritte])
     with patch.object(st.grok, "simple", mock):
-        assert await st._hinweis_an_dom("DATEN", "SYSTEM", "Leicht bewölkt") == zitat
+        assert await st._hinweis_an_dom("DATEN", "SYSTEM", "Leicht bewölkt") == "Lass ihn heute in Ruhe."
 
 
 # --------------------------------------------------------------------------

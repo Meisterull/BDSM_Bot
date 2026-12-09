@@ -253,9 +253,13 @@ def wette_an_sklaven(idee: str, einsatz: int = 0) -> tuple[str, str]:
         # einer Ablehnung.
         f"{s['nom']} wirklich ablehnt. Nenne also keinen Preis und keine Strafe fürs Ablehnen. "
         f"Keine Einleitung, keine Erklärung, kein Coach-Ton, keine Regeln oder Bot-Mechanik.\n"
-        + (f"Erwähne beiläufig in EINEM Halbsatz, dass {einsatz} Punkte obendrauf stehen "
-           f"(gewinnt {s['nom']}, bekommt {s['nom']} sie, verliert {s['nom']}, sind sie weg) – "
-           f"die Punkte sind Beigabe, der Kern der Wette sind die Einsätze aus der Idee.\n"
+        # Log 08.12.2026: Als „Halbsatz“ hing der Punkte-Hinweis an der Strafe
+        # („…, mit N Punkten obendrauf, die du kriegst, wenn du gewinnst“) und las
+        # sich wie ein Teil davon. Darum ein eigener kurzer Satz vor der Schlussfrage.
+        + (f"Erwähne in EINEM eigenen kurzen Satz direkt vor der Schlussfrage, dass {einsatz} Punkte "
+           f"obendrauf stehen (gewinnt {s['nom']}, bekommt {s['nom']} sie, verliert {s['nom']}, sind sie "
+           f"weg) – häng sie nicht an den Satz mit dem Gewinn oder der Strafe, sonst klingen sie wie ein "
+           f"Teil davon. Die Punkte sind Beigabe, der Kern der Wette sind die Einsätze aus der Idee.\n"
            if einsatz else "")
         + f"{tag_block}\n"
         f"{persona.fuer_sklaven_prompt()}"
@@ -419,8 +423,10 @@ def kette_anpassung(naechste_aufgabe: str, vorheriges_gefuehl: str, stimmung: st
 # Mustersätze: fertige Sätze schreibt das schnelle Modell ab.
 _REAKTION_BAUFORMEN = {
     "ein_satz": "Genau EIN Satz, trocken hingeworfen – danach ist Schluss. Keine Frage.",
+    # Log 09.12.2026: In dieser Form klang sie wie eine Befindlichkeits-Abfrage.
     "frage": "Genau EINE Frage und sonst nichts – ein ganzer Satz, mit dem du etwas Bestimmtes wissen willst, "
-             "das offen geblieben ist. Kein Kommentar davor oder danach.",
+             "das offen geblieben ist, in deinem Ton: neckend, mit einem kleinen Stich – eine Frage, die "
+             "ein wenig in Verlegenheit bringt, keine Befindlichkeits-Abfrage. Kein Kommentar davor oder danach.",
     "umdrehen": "Zwei Sätze: Du nimmst die Antwort anders, als sie gemeint war, und bleibst dabei. "
                 "Der zweite Satz ist eine Feststellung – keine Frage, keine Aufforderung.",
     "lesen": "Zwei Sätze: erst deine Deutung der Lage – als Feststellung in direkter Anrede –, "
@@ -503,7 +509,13 @@ def reaktion_auf_stimmung(antwort: str, frage: str = "", klartext: str = "", *,
         auftrag += f"- Deine letzten Reaktionen auf {s['poss']}e Stimmung waren alle ähnlich gebaut – heute anders.\n"
     # Auch der Anfang der Antwort selbst steht in der Sperre: Die allgemeine Regel
     # oben hielt das Modell bei kurzen Antworten nicht davon ab, mit ihnen einzusteigen.
-    gesperrt = list(dict.fromkeys(teilsatz_anfaenge(antwort)[:1] + anfaenge))
+    # Log 09.12.2026: In der Form „frage" stellte sie ihre eigene Frage noch einmal
+    # („Spürst du … eher … oder …?" wie um 16 Uhr) – deren Anfang ist ebenso gesperrt.
+    gesperrt = list(dict.fromkeys(teilsatz_anfaenge(antwort)[:1] + teilsatz_anfaenge(frage)[:1] + anfaenge))
+    if (frage or "").strip():
+        auftrag += (f"- {bausteine._gross(s['nom'])} hat deine Frage schon beantwortet: Stell sie nicht in anderen "
+                    f"Worten noch einmal – kein zweites Entweder-oder über dasselbe, und frag auch nicht, wie sehr "
+                    f"oder wie stark. Fragst du, dann nach etwas, das deine Frage offen ließ.\n")
     if gesperrt:
         auftrag += ("- Beginne keinen Satz und keinen Teilsatz mit einer dieser Wortfolgen: "
                     + ", ".join(f'"{a}"' for a in gesperrt) + ".\n")

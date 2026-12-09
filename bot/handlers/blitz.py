@@ -155,7 +155,8 @@ async def sende_blitz(bot) -> bool:
             bot, t("BLITZ_INFO_DOMINA", aufgabe=text, minuten=config.BLITZ_COUNTDOWN_MINUTEN))
     except Exception:
         logger.exception("Blitz-Info an Domina fehlgeschlagen")
-    logger.info("Blitzaufgabe gesendet (Kategorie: %s, point_id=%s)", kategorie, point_id)
+    logger.info("Blitzaufgabe gesendet (point_id=%s)", point_id)
+    logger.debug("Blitzaufgabe – Kategorie: %s", kategorie)
     return True
 
 

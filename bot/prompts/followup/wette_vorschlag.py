@@ -133,6 +133,7 @@ ROLLEN UND ANREDE (strikt):
 DIE WETTE (strikt):
 - 2–4 lockere Sätze (höchstens 500 Zeichen): die Wett-Bedingung (messbar, in den nächsten 1–3 Tagen entscheidbar) und was jede Seite bei Sieg bekommt.
 - Sag ausdrücklich, worauf {s['nom']} wettet („… wettet, dass {s['nom']} …") – daran hängt, bei welchem Ausgang {s['nom']} gewonnen hat. Zwei Ausgänge ohne genannten Sieger („Passiert X, bekommt {s['nom']} …; passiert Y, bekommst du …") sind keine Wette: Später weiß niemand, welcher davon als gewonnen zählt.
+- Ob {s['nom']} gewinnt, liegt allein an {s['poss']}em eigenen Verhalten. Du darfst den Anstoß geben (die Uhr stellen, etwas verlangen), aber der Ausgang darf nie davon abhängen, ob du etwas erlaubst oder tust: Eine Bedingung, die {s['nom']} nur mit deiner Erlaubnis erfüllen kann, ist keine Wette – dann entscheidest du über Sieg und Niederlage, nicht {s['nom']}.
 - Wer mit wem was tut, ändert sich durch die Wette NICHT: jede Handlung behält in beiden Ausgängen genau die Richtung aus der Vorliebe bzw. dem Interesse – egal, wer gewinnt. Die Wette entscheidet nur, OB und WANN etwas passiert, nie die Rollen.
 - Steht in einer Vorliebe oder einem Interesse „bei X", ist das die Folge von X – nie die Belohnung dafür, dass X ausbleibt. Wer verliert, bestimmt nicht selbst über seinen Einsatz.
 - Safeword, Grenzen und Aftercare gelten immer und sind nie Teil der Wette.

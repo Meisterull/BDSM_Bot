@@ -437,7 +437,8 @@ async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await _verbuche_antwort(rueckfrage, kurz)
         _beenden(chat_id)
         await update.message.reply_text(t("STILLE_NOTIERT"))
-        logger.info("Stille-Check-in: Rückfrage (%s) beantwortet.", rueckfrage)
+        logger.info("Stille-Check-in: Rückfrage beantwortet.")
+        logger.debug("Stille-Check-in – Rückfrage: %s", rueckfrage)
         return
 
     klasse = await _klassifiziere(text)

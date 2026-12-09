@@ -89,12 +89,14 @@ def test_auftrag_nennt_nur_satzanfaenge():
         assert anfang in system, anfang
     # der Wortlaut der letzten Reaktionen steht NICHT im Auftrag (das Modell übernähme ihre Wendungen)
     assert "alles zu" not in system and "verdient" not in system
-    # auch der Anfang der Antwort selbst ist gesperrt – als Erstes in der Liste
-    assert 'Wortfolgen: "eher ruhig", "soso wieder"' in system and "waren alle ähnlich gebaut" in system
-    # ohne letzte Reaktionen bleibt nur das; bei einer Ein-Wort-Antwort gar keine Sperre
+    # auch der Anfang der Antwort selbst ist gesperrt – als Erstes in der Liste,
+    # dahinter der Anfang ihrer eigenen Frage (Log 09.12.2026, D26)
+    assert 'Wortfolgen: "eher ruhig", "wie ruhig", "soso wieder"' in system and "waren alle ähnlich gebaut" in system
+    # ohne letzte Reaktionen bleibt nur das; bei einer Ein-Wort-Antwort nur der Frage-Anfang
     allein = fp.reaktion_auf_stimmung(ANTWORT, FRAGE, bauform="ein_satz")[0]
-    assert 'Wortfolgen: "eher ruhig".' in allein and "ähnlich gebaut" not in allein
-    assert "Wortfolgen" not in fp.reaktion_auf_stimmung("Ruhig", FRAGE, bauform="ein_satz")[0]
+    assert 'Wortfolgen: "eher ruhig", "wie ruhig".' in allein and "ähnlich gebaut" not in allein
+    assert 'Wortfolgen: "wie ruhig".' in fp.reaktion_auf_stimmung("Ruhig", FRAGE, bauform="ein_satz")[0]
+    assert "Wortfolgen" not in fp.reaktion_auf_stimmung("Ruhig", bauform="ein_satz")[0]
     # Nachbesserung: die Mängel stehen wörtlich im Auftrag
     system, _ = fp.reaktion_auf_stimmung(ANTWORT, FRAGE, bauform="ein_satz",
                                          nachbessern=["kündigt etwas an („x“)", "beginnt wie zuletzt mit „na schön“"])

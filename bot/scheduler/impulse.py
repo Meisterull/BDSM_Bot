@@ -103,14 +103,17 @@ def _wett_fenster_offen(jetzt_lokal: datetime) -> bool:
 
 
 def _impuls_sperrgrund(anderer_anker: str) -> str | None:
-    """Warum der Slot belegt ist: "claim" (der andere Impuls hat ihn in diesem
-    Tick reserviert und sendet gerade), "anker" (der andere Impuls ging vor
-    weniger als _IMPULS_KOLLISION wirklich raus) oder None (frei)."""
+    """Warum der Slot belegt ist: "anker" (der andere Impuls ging vor weniger
+    als _IMPULS_KOLLISION wirklich raus), "claim" (der andere Impuls hat ihn in
+    diesem Tick reserviert und sendet gerade) oder None (frei).
+    Der Anker zuerst (Log 08.12.2026): Der Claim bleibt nach dem Versand stehen,
+    bis er abläuft – eine halbe Stunde später hieß es noch „in diesem Tick
+    reserviert“, obwohl der andere Impuls längst draußen war."""
     jetzt = datetime.now(timezone.utc)
-    if _impuls_claim and jetzt - _impuls_claim < _IMPULS_KOLLISION:
-        return "claim"
     if jetzt - basis._parse_datum(anderer_anker or "") < _IMPULS_KOLLISION:
         return "anker"
+    if _impuls_claim and jetzt - _impuls_claim < _IMPULS_KOLLISION:
+        return "claim"
     return None
 
 
@@ -144,8 +147,8 @@ def _log_sperre(wer: str, anderer: str, grund: str) -> None:
     if grund == "claim":
         logger.info("%s ausgesetzt – %s hat den Slot in diesem Tick reserviert.", wer, anderer)
     else:
-        logger.info("%s ausgesetzt – Kollisions-Sperre (%s ging vor < %s raus).",
-                    wer, anderer, _IMPULS_KOLLISION)
+        logger.info("%s ausgesetzt – Kollisions-Sperre (%s ging vor weniger als %d min raus).",
+                    wer, anderer, int(_IMPULS_KOLLISION.total_seconds() // 60))
 
 
 @basis._job_guard
@@ -198,13 +201,16 @@ async def spiel_impuls_job(bot: Bot) -> None:
     spiele = []
     if config.SPIEL_IMPULS_QUIZ and kinderfrei:
         spiele.append(("quiz", quiz.sende_spontane_frage))
-    lage = await wette.angebots_lage(sklave_profile)
+    gruende: list[str] = []
+    lage = await wette.angebots_lage(sklave_profile, gruende=gruende)
     if lage == "ok":
         spiele.append(("wette", wette.sende_spontanes_angebot))
     else:
         # Sichtbar machen statt still schrumpfen (Owner-Frage 06.09.: "Wetten
         # kamen nie") – ohne offene reguläre Aufgabe gibt es nichts zu wetten.
-        logger.info("Spiel-Impuls: Wette nicht anbietbar (%s).", lage)
+        # Mit Einzelheiten (Owner-Wunsch 07.12.2026): woran es genau lag.
+        logger.info("Spiel-Impuls: Wette nicht anbietbar (%s%s).", lage,
+                    (": " + "; ".join(gruende)) if gruende else "")
     if not spiele:
         logger.info("Spiel-Impuls: nichts im Pool (Quiz aus, Wette nicht anbietbar) – ausgesetzt.")
         return
@@ -263,7 +269,8 @@ async def _quiz_verfall_nachreichen(bot: Bot) -> None:
             "inhalt": daten.get("aufloesung") or daten.get("muster", ""),
             "urteil": "UNBEANTWORTET", "status": "offen",
         })
-        logger.info("Verfallenes Coach-Quiz nachgereicht: %s", daten.get("thema", "?"))
+        logger.info("Verfallenes Coach-Quiz nachgereicht.")
+        logger.debug("Verfallenes Coach-Quiz – Thema: %s", daten.get("thema", "?"))
     except Exception:
         logger.exception("Quiz-Verfall-Nachreichen fehlgeschlagen – Retry nächster Tick")
 

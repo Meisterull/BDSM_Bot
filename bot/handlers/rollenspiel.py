@@ -176,7 +176,8 @@ async def _start_szenario(
     except Exception as e:
         logger.error("Fehler bei Rollenspiel-Intro: %s", e)
 
-    logger.info("Rollenspiel gestartet: %s (Intensität: %s)", szenario["name"], intensitaet)
+    logger.info("Rollenspiel gestartet (Intensität: %s).", intensitaet)
+    logger.debug("Rollenspiel-Szenario: %s", szenario["name"])
 
 
 async def beenden(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -196,7 +197,8 @@ async def beenden(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     else:
         await update.message.reply_text(t("ROLLENSPIEL_KEIN_AKTIV"))
 
-    logger.info("Rollenspiel beendet: %s", szenario_name)
+    logger.info("Rollenspiel beendet.")
+    logger.debug("Rollenspiel beendet: %s", szenario_name)
 
 
 def _clear_rollenspiel_state(s: dict) -> None:

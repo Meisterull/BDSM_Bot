@@ -352,8 +352,10 @@ async def _vorschlag_kontext(domina_profile: dict, sklave_profile: dict, wunsch_
             wett_texte=_offene_wett_texte(sklave_profile),
         )
         if kombi_vorlieben:
-            logger.info("Kombi-Impuls aktiv: %s + %s",
-                        kombi_vorlieben[0][:40], kombi_vorlieben[1][:40])
+            # Die Vorlieben selbst nur auf DEBUG (0600-Logdatei) – Docker-INFO-Logs
+            # sind breiter lesbar (D9/S8; Log-Durchsicht 07.12.2026).
+            logger.info("Kombi-Impuls aktiv (zwei Vorlieben in einer Szene).")
+            logger.debug("Kombi-Impuls: %s + %s", kombi_vorlieben[0][:40], kombi_vorlieben[1][:40])
 
     # Beiwerk der letzten 3 Vorschläge sperren (Zutaten-Sperrliste, s. Detektor).
     verbrauchte_zutaten = schablonen._verbrauchte_zutaten(
@@ -447,7 +449,9 @@ async def _machbarkeit_sichern(vorschlag: str, prompt: str, system: str,
     maengel = await _machbarkeits_maengel(vorschlag)
     if not maengel:
         return vorschlag
-    logger.info("Vorschlag körperlich nicht stimmig (%s) – generiere einmal neu.", "; ".join(maengel))
+    # Inhalt nur auf DEBUG (Regel D9/S8: die Docker-Logs sind breiter lesbar als die Logdatei).
+    logger.info("Vorschlag körperlich nicht stimmig (%d Mangel/Mängel) – generiere einmal neu.", len(maengel))
+    logger.debug("Machbarkeits-Mängel: %s", "; ".join(maengel))
     retry_prompt = (
         prompt + "\n\nACHTUNG: Dein letzter Entwurf war körperlich nicht stimmig:\n"
         + "\n".join(f"- {m}" for m in maengel)
@@ -466,7 +470,8 @@ async def _machbarkeit_sichern(vorschlag: str, prompt: str, system: str,
     rest = await _machbarkeits_maengel(neu)
     if len(rest) <= len(maengel):
         if rest:
-            logger.info("Auch der Retry hat Mängel (%s) – akzeptiere best-effort.", "; ".join(rest))
+            logger.info("Auch der Retry hat Mängel (%d) – akzeptiere best-effort.", len(rest))
+            logger.debug("Machbarkeits-Mängel im Retry: %s", "; ".join(rest))
         return neu
     logger.info("Machbarkeits-Retry hat mehr Mängel – Original bleibt.")
     return vorschlag
@@ -491,8 +496,8 @@ async def _dislike_sichern(vorschlag: str, prompt: str, system: str,
         funde = kategorie_logik.dislike_treffer(vorschlag, pruefen)
         if not funde:
             return vorschlag
-        logger.info("Vorschlag bedient abgelehnte Kategorie(n) (%s) – generiere einmal neu.",
-                    ", ".join(funde))
+        logger.info("Vorschlag bedient %d abgelehnte Kategorie(n) – generiere einmal neu.", len(funde))
+        logger.debug("Abgelehnte Kategorie(n) im Vorschlag: %s", ", ".join(funde))
         retry_prompt = (
             prompt + "\n\nACHTUNG: Dein letzter Entwurf lief auf "
             + ", ".join(kategorie_logik.anzeige_name(k) for k in funde)
@@ -528,7 +533,8 @@ async def _sende_festen_vorschlag(bot: Bot) -> bool:
         await telegram_helper.send_domina(bot, t("TINYTASK_PREFIX_TINY", vorschlag=vorschlag), parse_mode="Markdown")
         await _save_tiny_task(vorschlag, list(fest.get("kategorien") or []))
         os.remove(FEST_DATEI)
-        logger.info("Fest vorgegebener Tiny-Task gesendet (%s).", fest.get("kategorien"))
+        logger.info("Fest vorgegebener Tiny-Task gesendet.")
+        logger.debug("Fest vorgegebener Tiny-Task, Kategorien: %s", fest.get("kategorien"))
         return True
     except Exception:
         logger.exception("Fester Tiny-Task-Vorschlag fehlgeschlagen – generiere normal.")
@@ -753,7 +759,7 @@ async def _tiny_task_vorschlag_senden(bot: Bot, neuwurf_von: dict | None = None)
         if kwargs.get("stimmung_nicht_nennen"):
             ohne_stimmung = schablonen._stimmungs_satz_entfernen(vorschlag)
             if ohne_stimmung != vorschlag:
-                logger.info("Stimmungs-Satz am Schluss entfernt (stand zuletzt schon als Begründung da).")
+                logger.info("Stimmungs-Satz entfernt (stand zuletzt schon als Begründung da).")
                 vorschlag = ohne_stimmung
 
         # Letzter Halt fürs Zitat-Netz: Ein späterer Retry (Rückblick, Schablonen,
@@ -795,9 +801,12 @@ async def _tiny_task_vorschlag_senden(bot: Bot, neuwurf_von: dict | None = None)
         # Privileg jetzt erst verbrauchen – der Vorschlag ist raus.
         if wunsch_aktiv and sklave_profile.get("wunsch_kategorien"):
             await privileg_effekte.verbrauche_wirkung("naechste_aus_wunsch")
-        logger.info("Task Vorschlag gesendet (%s%s, Kategorien gewählt: %s, im Text belegt: %s).",
+        # Kategorienamen nur auf DEBUG (Log 08.12.2026) – auf INFO reichen die Zahlen.
+        logger.info("Task Vorschlag gesendet (%s%s, %d Kategorien gewählt, %d im Text belegt).",
                     "ausführlich" if ist_wochenende else "tiny", ", Neuwurf" if neuwurf_von else "",
-                    gewaehlte_kategorien, belegt)
+                    len(gewaehlte_kategorien or []), len(belegt or []))
+        logger.debug("Task Vorschlag – Kategorien gewählt: %s, im Text belegt: %s",
+                     gewaehlte_kategorien, belegt)
         return point_id
     except Exception as e:
         logger.exception("Fehler beim Task Vorschlag")

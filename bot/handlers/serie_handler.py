@@ -168,5 +168,5 @@ async def _save_serie_tasks(
     await telegram_helper.send_sklave(context.bot, anweisung, voice_text=anweisung)
     hinweis = t("SERIE_HINWEIS_BOGEN") if variiert else t("SERIE_HINWEIS_TAEGLICH")
     await update.message.reply_text(t("SERIE_GESPEICHERT", tage=tage, hinweis=hinweis))
-    logger.info("Serie %s erstellt: %s Tage (variiert=%s), Basis: %s",
-                serie_id, tage, variiert, task_text[:50])
+    logger.info("Serie %s erstellt: %s Tage (variiert=%s).", serie_id, tage, variiert)
+    logger.debug("Serie %s – Basis: %s", serie_id, task_text[:50])

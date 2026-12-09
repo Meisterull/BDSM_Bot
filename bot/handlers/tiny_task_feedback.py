@@ -50,8 +50,9 @@ async def _signal_verbuchen(inhalt: str, kategorien: list, signal: str, thema_pa
     Kategorien ruhen danach in der Auswahl (kategorie_logik.THEMA_PAUSE_TAGE)."""
     belegt = await kategorie_logik.kategorien_im_text_belegt(inhalt, kategorien)
     if not belegt:
-        logger.info("Tiny-Task-Feedback (%s): keine Etikett-Kategorie im Text belegt (%s) – kein Kategorie-Signal.",
-                    signal, ", ".join(kategorien) or "–")
+        logger.info("Tiny-Task-Feedback (%s): keine Etikett-Kategorie im Text belegt – kein Kategorie-Signal.",
+                    signal)
+        logger.debug("Tiny-Task-Feedback – Etiketten ohne Beleg: %s", ", ".join(kategorien) or "–")
         return
     if thema_pause:
         await kategorie_logik.record_domina_praeferenz(belegt, signal, thema_pause=True)

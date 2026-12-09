@@ -83,7 +83,8 @@ async def starten(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         raise
     await update.message.reply_text(
         t("DAUER_ERTEILT", stunden=stunden, bis=ende_lokal), parse_mode="Markdown")
-    logger.info("Dauer-Aufgabe erteilt (%dh, Kategorie %s)", stunden, kategorie)
+    logger.info("Dauer-Aufgabe erteilt (%dh)", stunden)
+    logger.debug("Dauer-Aufgabe – Kategorie %s", kategorie)
 
 
 def _lokal(dt: datetime) -> str:

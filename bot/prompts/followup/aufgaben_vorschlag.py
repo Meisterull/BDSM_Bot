@@ -204,11 +204,24 @@ def _aufgaben_kontext(
             )
         else:
             pflicht_zeile = "Der Vorschlag MUSS aus mindestens einer dieser Kategorien stammen.\n"
+        # Log 09.12.2026: „Bestrafung" war bevorzugt, ein Vergehen gab es nicht – der
+        # Vorschlag baute trotzdem ein „Strafmaß" und begründete es mit seiner
+        # Stimmung („er ist gerade …, deshalb eine Strafe").
+        straf_hinweis = ""
+        if "Bestrafung" in gewaehlte_kategorien:
+            straf_hinweis = (
+                f"Zu Bestrafung: Du kennst kein Vergehen, für das {s['nom']} gerade bestraft werden müsste – "
+                f"erfinde keins und mach nichts zum Vergehen. Eine Strafe ist hier eine Strafe aus Lust: verhängt, "
+                f"weil es gefällt. {s['poss'].capitalize()}e Stimmung ist nie der Grund für eine Strafe – sie "
+                f"bestimmt nur, wie hart sie ausfällt. Das ist deine Auswahl-Logik: Schreib nicht hin, dass es kein "
+                f"Vergehen gibt.\n"
+            )
         kategorie_str = (
             f"\nKATEGORIEN FÜR HEUTE (wähle eine oder kombiniere zwei davon – zwei nur, wenn sie stimmig in EINE machbare Szene passen):\n"
             f"{kat_liste}\n"
             f"{pflicht_zeile}"
             f"{cross_hinweis}"
+            f"{straf_hinweis}"
         )
     kombi_str = ""
     if kombi_vorlieben and len(kombi_vorlieben) >= 2:
@@ -307,6 +320,12 @@ def _aufgaben_kontext(
             # („Er ist <Knopftext>, also …“) – sinngemäß ja, im Wortlaut nein.
             stimmung_str += ("→ Erwähnst du die Stimmung in der Nachricht, dann sinngemäß in deinen eigenen Worten – "
                              "nicht im Wortlaut seiner Antwort, nicht umgedeutet und nicht größer gemacht.\n")
+            # Log 08.12.2026: Aus einer Antwort über seinen Tag („Tag: …“) wurde im
+            # Vorschlag eine Aussage über seine Lust („… nur halb bei der Sache“) – die Überschrift
+            # „Stimmung“ lud dazu ein, jede Antwort als Laune zu lesen.
+            stimmung_str += (f"→ Die Antwort sagt nur, wonach gefragt war – steht vorn ein Bezug wie „Tag:“, geht es um "
+                             f"{s['poss']}en Tag, nicht um {s['akk']}. Schließ daraus nicht auf {s['poss']}e Lust, "
+                             f"Laune oder Aufmerksamkeit.\n")
     bewertung_str = f"\n{bewertungs_kontext}" if bewertungs_kontext else ""
     vertrauens_str = f"\n{vertrauens_kontext}" if vertrauens_kontext else ""
     from bot.prompts import coach_persona

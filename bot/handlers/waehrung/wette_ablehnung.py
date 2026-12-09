@@ -63,7 +63,8 @@ async def _ablehnungs_strafen_generieren(idee: str) -> list[str]:
     gut, maengel = await _nur_machbare(roh)
     if len(gut) >= 2 or not maengel:
         return gut[:3]
-    logger.info("Strafvorschläge körperlich nicht stimmig (%s) – generiere einmal neu.", "; ".join(maengel))
+    logger.info("Strafvorschläge körperlich nicht stimmig (%d Mangel/Mängel) – generiere einmal neu.", len(maengel))
+    logger.debug("Strafvorschläge – Machbarkeits-Mängel: %s", "; ".join(maengel))
     neu, _ = await _nur_machbare(await _ablehnungs_strafen_roh(idee, maengel))
     return (gut + [o for o in neu if o not in gut])[:3]
 

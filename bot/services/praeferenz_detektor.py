@@ -276,7 +276,8 @@ async def _verarbeite(bot, rolle: str, text: str) -> str:
         treffer = await limits_check.verletzungen(
             v, sk_hl, do_gr, sprecher="sub" if rolle == "sklave" else "herrin")
         if treffer:
-            logger.info("Vorliebe grenzverletzend, verworfen: %s", v)
+            logger.info("Vorliebe grenzverletzend, verworfen.")
+            logger.debug("Verworfene Vorliebe: %s", v)
             verworfen.append((v, str(treffer[0].get("limit") or "")))
             continue
         neue_vorlieben.append(v)
@@ -358,7 +359,9 @@ async def _verarbeite(bot, rolle: str, text: str) -> str:
     nachricht = t("PRAEFERENZ_VORSCHLAG", diff=telegram_helper.md_einbett_sicher(diff))
     buttons = _cr.vorschlag_buttons(point_id)
     await _sende(bot, rolle, nachricht, parse_mode="Markdown", reply_markup=buttons)
-    logger.info("Präferenz-Vorschlag gesendet (rolle=%s): %s", rolle, diff)
+    # Der Vorschlag ist Freitext über Vorlieben/Grenzen → nur auf DEBUG (Log 08.12.2026).
+    logger.info("Präferenz-Vorschlag gesendet (rolle=%s).", rolle)
+    logger.debug("Präferenz-Vorschlag (rolle=%s): %s", rolle, diff)
     return "vorschlag"
 
 

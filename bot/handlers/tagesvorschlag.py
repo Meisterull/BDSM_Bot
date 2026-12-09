@@ -122,7 +122,8 @@ async def ankuendigung_formulieren(vorschlag: str, sk_hl: list, do_gr: list) -> 
         maengel = await _ankuendigung_maengel(text, vorschlag, sk_hl, do_gr)
         if not maengel:
             return text
-        logger.info("Ankündigung mit Mängeln (Versuch %d: %s).", versuch, "; ".join(maengel))
+        logger.info("Ankündigung mit Mängeln (Versuch %d, %d Mangel/Mängel).", versuch, len(maengel))
+        logger.debug("Ankündigungs-Mängel: %s", "; ".join(maengel))
         hinweis = ("Dein letzter Entwurf hatte diese Mängel: " + "; ".join(maengel) + ". Kündige nur an, dass "
                    "etwas kommt, und nenne höchstens, was bereitzulegen ist – in eigenen Worten, nichts aus der Szene.")
     logger.info("Ankündigung: feste Fassung ohne Einzelheiten.")

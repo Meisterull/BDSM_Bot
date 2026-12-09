@@ -37,62 +37,91 @@ def _vorschlag_abschluss(inhalt: str) -> str:
 # Sperre für verbrauchte Abschlüsse (Log-Durchsicht 24.11.2026). Stand so ein Satz
 # in einem der letzten beiden Vorschläge, setzt die Stimmung als Begründung aus:
 # Der Auftrag sagt es, und ein Satz, der trotzdem kommt, fällt hier weg.
-_STIMMUNGS_ZEIT = (r"(?:gerade(?!\s+(?:erst|noch|so|mal|eben|dabei|dran))|momentan|im\s+Moment|zurzeit|zur\s+Zeit|"
-                   r"aktuell|derzeit|right\s+now|currently)")
+# Log 09.12.2026: Die Erkennung kannte nur „ist/wirkt gerade …" und den letzten
+# Absatz. „Er ist heute …", „Er trägt gerade …", „Sein Körper trägt das heute …"
+# und ein Satz im mittleren Absatz rutschten durch – die Stimmung war so fast
+# jeden Tag die Begründung. Jetzt zählen „heute", mehr Verben, der Körper als
+# Subjekt, „sein Tag/seine Laune …" und jeder Absatz hinter dem ersten.
+_STIMMUNGS_ZEIT = (r"(?:gerade(?!\s+(?:erst|noch|so|mal|eben|dabei|dran))|"
+                   r"heute(?!\s+(?:dran|an\s+der\s+Reihe|fällig|abend|nacht|früh|morgen|mittag|nachmittag))|"
+                   r"momentan|im\s+Moment|zurzeit|zur\s+Zeit|aktuell|derzeit|right\s+now|currently|today)")
 _STIMMUNGS_WORT = r"(?:drauf|gelaunt|gestimmt|stimmung|laune|mood)"
+_STIMMUNGS_VERB = r"(?:ist|wirkt|scheint|klingt|trägt|steckt|fühlt\s+sich|hat|is|seems|feels)"
+# „sein Körper/Kopf …" braucht wie „er" ein Zeit- oder Stimmungswort dahinter;
+# „sein Tag/seine Laune/Stimmung/Woche …" ist schon für sich eine Aussage über sie.
+_STIMMUNGS_TRAEGER = r"(?:körper|kopf|akku)"
+_STIMMUNGS_THEMA = r"(?:tag|laune|stimmung|woche)"
 
 
 def _stimmungs_satz_re() -> re.Pattern:
     """Satz, der seinen Zustand im Moment feststellt: Subjekt ist die Sub-Seite
-    (Pronomen oder eingestellte Anrede), dahinter „ist/wirkt gerade …" oder ein
-    Stimmungs-Wort („… drauf")."""
+    (Pronomen, eingestellte Anrede oder „sein Körper"), dahinter „ist/wirkt/trägt
+    gerade/heute …" oder ein Stimmungs-Wort („… drauf") – oder er beginnt mit
+    „sein Tag/seine Laune …"."""
     from bot.prompts import rollen
     try:
         from bot.services import persona_config
         anrede = " ".join((persona_config.sklave_anrede() or "").split())
     except Exception:
         anrede = ""
-    subjekt = [re.escape(rollen.sub()["nom"]), "he", "she"]
+    s = rollen.sub()
+    poss = re.escape(s["poss"]) + r"e?\s+"
+    subjekt = [re.escape(s["nom"]), "he", "she", poss + _STIMMUNGS_TRAEGER]
     if anrede:
         subjekt.append(r"\s+".join(re.escape(w) for w in anrede.split()))
     return re.compile(
-        r"^\W*(?:(?:der|die|dein|deine)\s+)?(?:" + "|".join(subjekt) + r")\s+(?:ist|wirkt|scheint|klingt|is|seems)\s+"
-        r"(?:" + _STIMMUNGS_ZEIT + r"(?![\wäöüß])|[^.!?\n]{0,60}?(?<![\wäöüß])" + _STIMMUNGS_WORT + r"(?![\wäöüß]))",
+        r"^\W*(?:(?:(?:der|die|dein|deine)\s+)?(?:" + "|".join(subjekt) + r")\s+" + _STIMMUNGS_VERB + r"\s+"
+        r"(?:(?:[\wäöüß]+\s+){0,2}?" + _STIMMUNGS_ZEIT + r"(?![\wäöüß])"
+        r"|[^.!?\n]{0,60}?(?<![\wäöüß])" + _STIMMUNGS_WORT + r"(?![\wäöüß]))"
+        r"|" + poss + _STIMMUNGS_THEMA + r"(?![\wäöüß])\s+\S)",
         re.IGNORECASE)
 
 
-def _schluss_saetze(text: str) -> list[str]:
-    """Die Sätze des letzten Absatzes – dort steht die Begründung."""
-    absaetze = [a for a in re.split(r"\n\s*\n", (text or "").strip()) if a.strip()]
-    if not absaetze:
-        return []
-    return [x.strip() for x in re.split(r"(?<=[.!?…])\s+", absaetze[-1].strip()) if x.strip()]
+def _absaetze(text: str) -> list[str]:
+    return [a.strip() for a in re.split(r"\n\s*\n", (text or "").strip()) if a.strip()]
+
+
+def _saetze(absatz: str) -> list[str]:
+    return [x.strip() for x in re.split(r"(?<=[.!?…])\s+", (absatz or "").strip()) if x.strip()]
+
+
+def _begruendungs_absaetze(absaetze: list[str]) -> range:
+    """Wo eine Begründung stehen kann: hinter dem ersten Absatz (der trägt die
+    Aufgabe) – bei nur einem Absatz in diesem."""
+    return range(1 if len(absaetze) > 1 else 0, len(absaetze))
 
 
 def _stimmungs_satz(text: str) -> str:
-    """Der Satz im Schluss-Absatz, der die Stimmung feststellt – leer, wenn keiner."""
+    """Der Satz, der die Stimmung feststellt – leer, wenn keiner."""
     muster = _stimmungs_satz_re()
-    return next((x for x in _schluss_saetze(text) if muster.search(x)), "")
+    absaetze = _absaetze(text)
+    for i in _begruendungs_absaetze(absaetze):
+        for x in _saetze(absaetze[i]):
+            if muster.search(x):
+                return x
+    return ""
 
 
 def stimmung_setzt_aus(letzte_volltexte: list) -> bool:
-    """Stand die Stimmung in einem der letzten beiden Vorschläge als Schluss-
-    Begründung? Dann ist sie heute nicht dran (jüngster Vorschlag zuerst)."""
+    """Stand die Stimmung in einem der letzten beiden Vorschläge als Begründung?
+    Dann ist sie heute nicht dran (jüngster Vorschlag zuerst)."""
     return any(_stimmungs_satz(v) for v in (letzte_volltexte or [])[:2])
 
 
 def _stimmungs_satz_entfernen(text: str) -> str:
-    """Nimmt den Stimmungs-Satz aus dem Schluss-Absatz. Bleibt der Absatz dadurch
-    leer, fällt er ganz weg; der Rest des Vorschlags bleibt unverändert."""
+    """Nimmt den Stimmungs-Satz heraus. Bleibt sein Absatz dadurch leer, fällt er
+    ganz weg; der Rest des Vorschlags bleibt unverändert."""
     satz = _stimmungs_satz(text)
     if not satz:
         return text
-    kopf, trenner, schluss = (text or "").rstrip().rpartition("\n\n")
-    rest = [x for x in _schluss_saetze(schluss) if x != satz]
-    neu = " ".join(rest)
-    if not kopf.strip() and not neu:
-        return text                      # der Vorschlag bestünde nur aus diesem Satz
-    return (kopf + trenner + neu).rstrip() if neu else kopf.rstrip()
+    absaetze = _absaetze(text)
+    for i in _begruendungs_absaetze(absaetze):
+        saetze = _saetze(absaetze[i])
+        if satz in saetze:
+            rest = " ".join(x for x in saetze if x != satz)
+            neu = absaetze[:i] + ([rest] if rest else []) + absaetze[i + 1:]
+            return "\n\n".join(neu) if neu else text   # sonst bestünde der Vorschlag aus nichts
+    return text
 
 
 # Log 26./27.11.2026: Zwei Tagesvorschläge hintereinander stützten sich auf
@@ -507,9 +536,11 @@ _ZUTATEN_MUSTER: list[tuple[str, re.Pattern, frozenset]] = [
      frozenset()),
     # Schauplatz als Zutat (Live-Befund 15.11.2026): derselbe Ort trug mehrere
     # Vorschläge in einer Woche, obwohl Kategorien und Praktiken wechselten.
+    # Log 09.12.2026: Gesperrt, stand eine nasse Szene ohne Ort da – bei den
+    # nassen Kategorien ist das Bad der natürliche Ort und bleibt erlaubt.
     ("Dusche/Bad als Schauplatz",
      re.compile(r"dusch|badewanne|wasserstrahl", re.I),
-     frozenset()),
+     frozenset({"Toiletten_Sklave", "Piss_Play", "Enema_Play"})),
     # Gesten als Zutat (Live-Befund 21.11.2026): Steht ein Stoff auf der
     # Sperrliste, behält das Modell gern die Geste und tauscht nur den Stoff –
     # die Wiederholung bleibt, die Liste sieht sie nicht. Solche Gesten stehen

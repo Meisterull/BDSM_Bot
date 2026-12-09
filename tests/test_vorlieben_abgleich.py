@@ -252,7 +252,7 @@ def test_wett_fenster_ausserhalb_kinderfrei():
     async def _wette(bot):
         gesendet.append("wette"); return True
 
-    async def _lage(profil):
+    async def _lage(profil, gruende=None):
         return "ok"
     offen = {"IMPULS": True, "KINDERFREI": False, "WETT": True}
     try:

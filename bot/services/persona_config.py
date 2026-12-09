@@ -80,9 +80,11 @@ async def load() -> None:
             cache = _cache_fuer(paar.paar_id)
             for feld in _DEFAULTS:
                 cache[feld] = (p.get(feld) or "").strip()
-            logger.info("persona_config[%s] geladen: bot_name=%r, sklave_anrede=%r, setup=%s, stil=%r, sprache=%r, rollen=%r/%r, modus=%r",
-                        paar.paar_id, cache["bot_name"], cache["sklave_anrede"], bool(cache["setup_kontext"]),
-                        cache["persona_stil"], cache["sprache"],
+            # Anrede und Stil sind Freitext des Paars → auf INFO nur, ob gesetzt (Log 08.12.2026).
+            logger.info("persona_config[%s] geladen: bot_name=%r, sklave_anrede=%s, setup=%s, stil=%s, sprache=%r, rollen=%r/%r, modus=%r",
+                        paar.paar_id, cache["bot_name"],
+                        "gesetzt" if cache["sklave_anrede"] else "leer", bool(cache["setup_kontext"]),
+                        "gesetzt" if cache["persona_stil"] else "leer", cache["sprache"],
                         cache["dom_geschlecht"] or "frau", cache["sub_geschlecht"] or "mann",
                         cache["modus"] or "bdsm")
         except Exception:

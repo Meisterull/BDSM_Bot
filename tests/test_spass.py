@@ -397,7 +397,7 @@ def test_spiel_impuls_pool():
 
         claim_bei_pruefung = []
 
-        async def _lage(profil):
+        async def _lage(profil, gruende=None):
             # Während der Pool-Prüfung darf der Slot noch NICHT reserviert sein
             # (12.11.2026): sonst sperrt ein Impuls, der gar nichts senden kann,
             # den zeitgleich tickenden Coach-Impuls aus.

@@ -157,7 +157,8 @@ async def braucht_herrin(task: dict) -> bool:
         return True
     kategorie = task.get("kategorie") or ""
     if kategorie in _HERRIN_KATEGORIEN:
-        logger.info("Herrin-Beteiligung: JA per Kategorie %s", kategorie)
+        logger.info("Herrin-Beteiligung: JA per Kategorie")
+        logger.debug("Herrin-Beteiligung – Kategorie %s", kategorie)
         return True
     aufgabe = (task.get("aufgabe") or "").strip()
     if not aufgabe:
@@ -171,8 +172,8 @@ async def braucht_herrin(task: dict) -> bool:
         logger.exception("Herrin-Beteiligung: Klassifikation fehlgeschlagen – im Zweifel nachfragen")
         return True
     ergebnis = antwort.upper().startswith("JA")
-    logger.info("Herrin-Beteiligung geprüft: %s (Kategorie %s)", "JA" if ergebnis else "NEIN",
-                kategorie or "-")
+    logger.info("Herrin-Beteiligung geprüft: %s", "JA" if ergebnis else "NEIN")
+    logger.debug("Herrin-Beteiligung geprüft – Kategorie %s", kategorie or "-")
     return ergebnis
 
 

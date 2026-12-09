@@ -11,6 +11,7 @@ verfällt den Einsatz. Maximal eine aktive Wette; nur mit offener Aufgabe setzba
 import logging
 import uuid
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
@@ -27,23 +28,61 @@ logger = logging.getLogger(__name__)
 EINSAETZE = (10, 25, 50)
 
 
-async def angebots_lage(profil: dict) -> str:
+async def angebots_lage(profil: dict, gruende: list | None = None) -> str:
     """Prüft, ob dem Sklaven eine Wette angeboten werden kann.
     'ok' | 'aktiv' (Wette läuft schon) | 'keine_aufgabe' | 'zu_wenig' (Punkte).
     Blitzaufgaben zählen nicht als wettbare Aufgabe (Review D8/M10): sie sind
     aus der Wett-Auflösung in punkte.task_erledigt/task_nicht_erledigt bewusst
     ausgenommen – besteht das "offen" nur aus einem Blitz, hinge der Einsatz
-    sonst fest, bis irgendwann ein regulärer Task ausgeht."""
-    if (profil.get("wette") or {}).get("einsatz"):
+    sonst fest, bis irgendwann ein regulärer Task ausgeht.
+    `gruende`: Liste, an die bei einem Nein die Einzelheiten fürs Log gehängt
+    werden (Spiel-Impuls) – ohne Aufgabentexte, nur Zahlen, Status und Daten."""
+    einsatz = (profil.get("wette") or {}).get("einsatz")
+    if einsatz:
+        if gruende is not None:
+            gruende.append(f"Einsatz {einsatz} läuft noch")
         return "aktiv"
     offene = await qdrant.get_tasks_by_status(["offen", "gefragt"], limit=20)
     # Ein angekündigter Abend (handlers/tagesvorschlag) zählt ebenfalls nicht:
     # ob er stattfindet, liegt nicht in seiner Hand.
     if not any(task.get("quelle") != "blitz" and not task.get("ueberraschung") for task in offene):
+        if gruende is not None:
+            gruende.append(await _keine_aufgabe_grund(offene))
         return "keine_aufgabe"
-    if not any(e <= profil.get("punkte", 0) for e in EINSAETZE):
+    punkte = profil.get("punkte", 0)
+    if not any(e <= punkte for e in EINSAETZE):
+        if gruende is not None:
+            gruende.append(f"{punkte} Punkte, kleinster Einsatz {EINSAETZE[0]}")
         return "zu_wenig"
     return "ok"
+
+
+async def _keine_aufgabe_grund(offene: list[dict]) -> str:
+    """Warum keine Aufgabe wettbar ist – fürs Log (Owner-Frage 07.12.2026: die
+    Wette kam seit Wochen nie). Was offen ist, aber nicht zählt, und wann die
+    jüngste Aufgabe überhaupt erteilt wurde."""
+    if offene:
+        blitz = sum(1 for x in offene if x.get("quelle") == "blitz")
+        abend = sum(1 for x in offene if x.get("quelle") != "blitz" and x.get("ueberraschung"))
+        teil = f"offen/gefragt: {len(offene)}, davon Blitz {blitz}, angekündigter Abend {abend} – nichts wettbar"
+    else:
+        teil = "keine Aufgabe offen oder gefragt"
+    try:
+        juengste = await qdrant.get_tasks_by_status(
+            ["offen", "gefragt", "erledigt", "nicht_erledigt"], limit=1, sort_by_datum=True)
+    except Exception as e:
+        logger.debug("Jüngste Aufgabe fürs Wett-Log nicht ladbar: %s", e)
+        return teil
+    if not juengste:
+        return teil + "; noch nie eine Aufgabe erteilt"
+    x = juengste[0]
+    datum = str(x.get("erteilt_am") or "")
+    try:
+        datum = datetime.fromisoformat(datum).astimezone(ZoneInfo(config.TIMEZONE)).strftime("%d.%m.%Y")
+    except ValueError:
+        datum = datum[:10] or "?"
+    return (f"{teil}; jüngste Aufgabe erteilt am {datum} (Status {x.get('status') or '?'}, "
+            f"Quelle {x.get('quelle') or 'chat'})")
 
 
 def _angebot_bauen(chat_id: str, punkte: int) -> tuple[str, InlineKeyboardMarkup]:

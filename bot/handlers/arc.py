@@ -271,7 +271,8 @@ async def arc_tag_voranschreiten() -> dict | None:
         await _save_arc(arc)
 
         await qdrant.patch_profile_fields("domina", {"aktiver_arc_id": None})
-        logger.info("Arc abgeschlossen: %s", arc.get("thema"))
+        logger.info("Arc abgeschlossen.")
+        logger.debug("Arc abgeschlossen: %s", arc.get("thema"))
         return arc
 
     arc["tag_aktuell"] = neuer_tag

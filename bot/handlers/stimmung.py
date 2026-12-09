@@ -397,12 +397,15 @@ async def _antwort_optionen(frage: str) -> list[dict]:
             fehl = sum(1 for o in optionen if _klartext_unbrauchbar(o, frage))
             if fehl_bisher is None or fehl < fehl_bisher:
                 brauchbar, fehl_bisher = optionen, fehl
+            # Die Klartexte selbst nur auf DEBUG (Log 08.12.2026, Regel D9/S8).
             if zu_viel:
-                logger.info("Klartext der Antwort-Knöpfe sagt mehr als die Knöpfe (Versuch %d): %s",
-                            versuch + 1, ", ".join(zu_viel))
+                logger.info("Klartext der Antwort-Knöpfe sagt mehr als die Knöpfe (Versuch %d, %d Knopf/Knöpfe).",
+                            versuch + 1, len(zu_viel))
+                logger.debug("Klartext sagt mehr als der Knopf: %s", ", ".join(zu_viel))
             if ohne_bezug:
-                logger.info("Klartext der Antwort-Knöpfe nennt seinen Bezug nicht (Versuch %d): %s",
-                            versuch + 1, "; ".join(ohne_bezug))
+                logger.info("Klartext der Antwort-Knöpfe nennt seinen Bezug nicht (Versuch %d, %d Knopf/Knöpfe).",
+                            versuch + 1, len(ohne_bezug))
+                logger.debug("Klartext ohne Bezug: %s", "; ".join(ohne_bezug))
     except Exception as e:
         logger.warning("Antwort-Knöpfe zur Stimmungsfrage fehlgeschlagen%s: %s",
                        "" if brauchbar else " – feste Knöpfe", e)
@@ -734,37 +737,73 @@ def _zitiert_antwort(hinweis: str, antwort: str) -> bool:
     return len(kern.split()) >= 2 and f" {kern} " in f" {' '.join(_normalisiere(hinweis).split())} "
 
 
+def _ohne_zitate(text: str) -> str:
+    """Für INFO-Zeilen: Zitiertes („…“) fällt weg. Darin stehen seine Antwort oder
+    Teile der erzeugten Texte – die gehören nur in die 0600-Logdatei (DEBUG),
+    nicht in die breiter lesbaren Docker-Logs (D9/S8; Log-Durchsicht 07.12.2026)."""
+    return re.sub(r"„[^“]*“", "„…“", text or "")
+
+
+def _ohne_antwort_satz(hinweis: str, antwort: str) -> str:
+    """Letztes Netz (Log 07.12.2026): Wiederholt auch der zweite Entwurf die
+    Antwort, fällt jeder Satz weg, der kaum mehr ist als sie („Er klingt
+    <Antwort>.“) – der Kopf der Nachricht zeigt sie schon. Sätze, die mehr
+    sagen, bleiben; bliebe zu wenig übrig, gilt der Text, wie er ist."""
+    kern = " ".join(_normalisiere(antwort).split())
+    if len(kern.split()) < 2:
+        return hinweis
+    teile = re.split(r"(?<=[.!?…])(\s+)", (hinweis or "").strip())
+    aus = []
+    for i in range(0, len(teile), 2):
+        w = _normalisiere(teile[i]).split()
+        if f" {kern} " in f" {' '.join(w)} " and len(w) - len(kern.split()) <= 4:
+            continue
+        aus.append(teile[i] + (teile[i + 1] if i + 1 < len(teile) else ""))
+    neu = "".join(aus).strip()
+    return neu if len(neu) >= 20 else hinweis
+
+
 async def _hinweis_an_dom(daten, system: str, antwort: str = "") -> str:
     """Hinweis-Gedanke für die Dom-Seite; spricht der Entwurf von ihr in der
     dritten Person oder wiederholt er die Antwort im Wortlaut, gibt es einen
     zweiten Versuch mit genau diesen Mängeln."""
-    def _maengel(text: str) -> list[str]:
+    def _maengel(text: str) -> list[tuple[str, str]]:
+        """(Etikett fürs Log, Satz für den zweiten Versuch)."""
         m = []
         if _spricht_ueber_dom(text):
-            m.append("Dein letzter Entwurf sprach von ihr in der dritten Person (\"sie …\", \"ihre …\"). "
-                     "Die Nachricht geht an SIE selbst: sprich sie durchgehend mit du/dir/dich/dein an.")
+            m.append(("dritte Person",
+                      "Dein letzter Entwurf sprach von ihr in der dritten Person (\"sie …\", \"ihre …\"). "
+                      "Die Nachricht geht an SIE selbst: sprich sie durchgehend mit du/dir/dich/dein an."))
         if antwort and _zitiert_antwort(text, antwort):
-            m.append(f"Dein letzter Entwurf wiederholte seine Antwort „{antwort.strip()}“ im Wortlaut. Die steht "
-                     "schon über deinem Text – sag in eigenen Worten, was sie heißt.")
+            m.append(("Antwort im Wortlaut",
+                      f"Dein letzter Entwurf wiederholte seine Antwort „{antwort.strip()}“ im Wortlaut. Die steht "
+                      "schon über deinem Text – sag in eigenen Worten, was sie heißt."))
         return m
 
     hinweis = _hinweis_bereinigt(await grok.simple(daten, system=system))
-    maengel = _maengel(hinweis)
-    if not maengel:
+    gefunden = _maengel(hinweis)
+    if not gefunden:
         return hinweis
-    logger.info("Stimmungs-Hinweis mit Mängeln (%s) – noch einmal.", " / ".join(x[:40] for x in maengel))
+    # Nur die Etiketten: Abgeschnittene Sätze brachen mitten im Wort ab (Log 09.12.2026).
+    logger.info("Stimmungs-Hinweis mit Mängeln (%s) – noch einmal.", " / ".join(e for e, _ in gefunden))
+    maengel = [satz for _, satz in gefunden]
     try:
         zweiter = _hinweis_bereinigt(await grok.simple(daten, system=system + "\n\n" + "\n".join(maengel)))
     except Exception:
         logger.warning("Stimmungs-Hinweis: zweiter Versuch fehlgeschlagen – der erste gilt.", exc_info=True)
-        return hinweis
-    if not zweiter:
-        return hinweis
+        zweiter = ""
     # Die Anrede wiegt schwerer als der Wortlaut: ein zweiter Versuch, der wieder
     # von ihr in der dritten Person spricht, gilt nur, wenn der erste das auch tat.
-    if _spricht_ueber_dom(zweiter) and not _spricht_ueber_dom(hinweis):
-        return hinweis
-    return zweiter
+    if not zweiter or (_spricht_ueber_dom(zweiter) and not _spricht_ueber_dom(hinweis)):
+        ergebnis = hinweis
+    else:
+        ergebnis = zweiter
+    if antwort and _zitiert_antwort(ergebnis, antwort):
+        ohne = _ohne_antwort_satz(ergebnis, antwort)
+        if ohne != ergebnis:
+            logger.info("Stimmungs-Hinweis: Satz, der nur seine Antwort wiederholte, gestrichen.")
+        ergebnis = ohne
+    return ergebnis
 
 
 def _hinweis_text(schluessel: str, hinweis: str, antwort: str, frage: str = "", klartext: str = "",
@@ -891,6 +930,38 @@ def _wiederholt_antwort(reaktion: str, antwort: str) -> bool:
     return r[:len(kern)] == kern
 
 
+# Was hinter der wiederholten Antwort noch zum Einstieg gehört („…, hm?“, „… also –“).
+_ECHO_NACH_RE = re.compile(r"\s*,?\s*(?:hm+|ja|also|aha|soso|na)?\s*[,?!.…:;–—-]+\s*", re.I)
+# „<Antwort> klingt …“: die Antwort ist Subjekt – „Das“ tritt an ihre Stelle.
+_ECHO_VERB_RE = re.compile(r"\s+(?:klingt|klang|ist|hört|wirkt|sieht|passt|bedeutet|heißt)\b", re.I)
+
+
+def _ohne_antwort_einstieg(text: str, antwort: str) -> str:
+    """Letztes Netz (Log 07.12.2026: drei Versuche, dreimal mit dem Knopftext
+    eingestiegen): Steigt auch der beste Versuch noch mit der GANZEN Antwort im
+    Wortlaut ein, fällt dieser Einstieg weg – „<Antwort>, hm? Das klingt …“
+    wird zu „Das klingt …“, „<Antwort> klingt …“ zu „Das klingt …“. Lässt sich
+    der Satz so nicht retten, bleibt der Text, wie er ist."""
+    woerter = re.findall(r"\w+", antwort or "")
+    if not 2 <= len(woerter) <= 6:
+        return text
+    ausruf = "|".join(sorted(_AUSRUFE, key=len, reverse=True))
+    kopf = re.match(rf"\s*(?:(?:{ausruf})\b[\s,!.…]*)?" + r"\W+".join(re.escape(w) for w in woerter) + r"\b",
+                    text or "", re.I)
+    if not kopf:
+        return text
+    rest = text[kopf.end():]
+    nach = _ECHO_NACH_RE.match(rest)
+    if nach and nach.group().strip():
+        neu = rest[nach.end():]
+        neu = neu[:1].upper() + neu[1:]
+    elif _ECHO_VERB_RE.match(rest):
+        neu = "Das" + rest
+    else:
+        return text
+    return neu if len(neu.strip()) >= 15 else text
+
+
 def _wortfolgen(text: str, n: int = 3) -> list[str]:
     w = _normalisiere(text).split()
     return [" ".join(w[i:i + n]) for i in range(len(w) - n + 1)]
@@ -903,6 +974,10 @@ def _reaktion_maengel(text: str, vorherige: list[str], antwort: str, frage: str 
                f"später oder heute noch" for x in _ankuendigungen(text)]
     if _wiederholt_antwort(text, antwort):
         maengel.append("steigt mit der Antwort im Wortlaut ein")
+    # Log 09.12.2026: Die Reaktion stellte ihre eigene Frage noch einmal.
+    frage_anfang = fp.teilsatz_anfaenge(frage)[:1]
+    if frage_anfang and frage_anfang[0] in fp.teilsatz_anfaenge(text):
+        maengel.append(f"beginnt wie deine Frage mit „{frage_anfang[0]}“ – stell sie nicht noch einmal")
     alte = {a for v in vorherige for a in fp.teilsatz_anfaenge(v)}
     gleiche = [a for a in fp.teilsatz_anfaenge(text) if a in alte]
     if gleiche:
@@ -991,11 +1066,18 @@ async def _reaktion_text(rolle: str, antwort: str, frage: str, klartext: str) ->
         if not maengel:
             break
         logger.info("Stimmungs-Reaktion mit Mängeln (Versuch %d, Form '%s': %s)%s", versuch, form,
-                    "; ".join(maengel), " – noch einmal." if versuch < _REAKTION_VERSUCHE else ".")
+                    "; ".join(_ohne_zitate(m) for m in maengel),
+                    " – noch einmal." if versuch < _REAKTION_VERSUCHE else ".")
         hinweis = maengel
     if not beste or not beste[0]:
         raise ValueError("Stimmungs-Reaktion leer")
-    return _ohne_ankuendigung(beste[0]), beste[2]
+    text = beste[0]
+    if _wiederholt_antwort(text, antwort):
+        ohne = _ohne_antwort_einstieg(text, antwort)
+        if ohne != text:
+            logger.info("Stimmungs-Reaktion: Einstieg mit seiner Antwort im Wortlaut abgeschnitten.")
+        text = ohne
+    return _ohne_ankuendigung(text), beste[2]
 
 
 async def _antwort_verarbeiten(bot, chat_id: str, antwort: str, antworten, *,

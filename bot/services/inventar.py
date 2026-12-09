@@ -434,5 +434,7 @@ async def impuls_wahl(chance: float | None = None, ohne=None) -> str | None:
         await qdrant.patch_profile_fields(_profil_user_id(), {FELD_ZULETZT: neu})
     except Exception:
         logger.warning("Inventar-Sperrliste nicht persistiert (Cache aktuell)", exc_info=True)
-    logger.info("Ausstattungs-Impuls aktiv: %s", name(wahl)[:40])
+    # Der Gegenstand nur auf DEBUG (Log 08.12.2026, Regel D9/S8).
+    logger.info("Ausstattungs-Impuls aktiv.")
+    logger.debug("Ausstattungs-Impuls: %s", name(wahl)[:40])
     return wahl

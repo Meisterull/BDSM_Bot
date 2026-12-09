@@ -223,7 +223,9 @@ async def append_profile_limits(user_id: str, feld: str, werte: list[str]) -> li
             collection_name="user_profiles",
             points=[qm.PointStruct(id=point_id, vector={"text": vector}, payload=updated)],
         )
-    logger.info("Grenzen ergänzt (%s.%s): +%s", user_id, feld, ", ".join(neue))
+    # Grenzen im Wortlaut nur auf DEBUG (Log 08.12.2026, Regel D9/S8).
+    logger.info("Grenzen ergänzt (%s.%s): +%d", user_id, feld, len(neue))
+    logger.debug("Grenzen ergänzt (%s.%s): +%s", user_id, feld, ", ".join(neue))
     return neue
 
 
@@ -249,7 +251,8 @@ async def refine_profile_limit(user_id: str, feld: str, alt: str, neu: str) -> b
         return False
     # Nur-Annotation-Garantie: der alte Basis-Begriff muss in `neu` erhalten bleiben.
     if basis.lower() not in neu.lower():
-        logger.warning("refine_profile_limit: '%s' enthält Basis '%s' nicht – ignoriert", neu, basis)
+        logger.warning("refine_profile_limit: neue Fassung enthält den Basis-Begriff nicht – ignoriert")
+        logger.debug("refine_profile_limit: '%s' enthält Basis '%s' nicht", neu, basis)
         return False
 
     results, _ = await kern._aio(kern.client.scroll,
@@ -272,7 +275,8 @@ async def refine_profile_limit(user_id: str, feld: str, alt: str, neu: str) -> b
 
     idx = next((i for i, b in enumerate(bestand) if isinstance(b, str) and _gleich(b, alt)), None)
     if idx is None:
-        logger.info("refine_profile_limit: '%s' nicht im Bestand (%s.%s) – ignoriert", alt, user_id, feld)
+        logger.info("refine_profile_limit: Grenze nicht im Bestand (%s.%s) – ignoriert", user_id, feld)
+        logger.debug("refine_profile_limit: '%s' nicht im Bestand", alt)
         return False
     if any(isinstance(b, str) and _gleich(b, neu) for b in bestand):
         return False  # Ziel-Form steht schon drin
@@ -286,7 +290,8 @@ async def refine_profile_limit(user_id: str, feld: str, alt: str, neu: str) -> b
         points=[point_id],
     )
     await _reembed_profile_vector(point_id, {**payload, "user_id": kern.mandanten_key(user_id), feld: neu_liste})
-    logger.info("Grenze präzisiert (%s.%s): %s → %s", user_id, feld, alt, neu)
+    logger.info("Grenze präzisiert (%s.%s).", user_id, feld)
+    logger.debug("Grenze präzisiert (%s.%s): %s → %s", user_id, feld, alt, neu)
     return True
 
 
