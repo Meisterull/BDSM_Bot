@@ -212,8 +212,8 @@ def stimmung_antworten(frage: str, nachbessern: bool = False,
         "Lust, was geht dir durch den Kopf, was bewegt dich), dann nennt KEINE Antwort einen Inhalt – auf die "
         "Frage nach der Lust also nicht „Spazieren gehen\", „Ein Buch lesen\" oder „Meine Ruhe haben\", und "
         "auch kein ausgedachtes Gefühl wie „Etwas Warmes\". Die Antworten bleiben auf der Ebene der Stimmung, "
-        "und JEDE sagt, wie es der Person damit geht: eher gut, eher schlecht, gemischt oder gerade gar nichts – "
-        "etwa „Etwas Schönes\", „Etwas Schweres\", „Beides gemischt\", „Gerade nichts\". Fragt die Frage nach "
+        "und JEDE sagt, wie es der Person damit geht: eher gut, eher schlecht, gemischt – oder dass gerade nichts "
+        "Bestimmtes da ist – etwa „Etwas Schönes\", „Etwas Schweres\", „Beides gemischt\", „Gerade nichts\". Fragt die Frage nach "
         "der Lust (oder nach Kraft, Energie), ist die Menge selbst die Richtung: „Große Lust\", „Ein bisschen "
         "Lust\", „Kaum Lust\", „Gar keine\" – dort ohne „gemischt\". Eine bloße Menge ohne Richtung "
         "(„Alles\", „Vieles\", „Etwas\") ist keine Antwort: Wer sie liest, weiß nicht, ob es gut oder schlecht "
@@ -239,7 +239,12 @@ def stimmung_antworten(frage: str, nachbessern: bool = False,
         "Antwort nicht selbst nennt, keine Ursache und keine Folge. Nennt die Antwort nur ein Thema, nennt der "
         "Klartext dieses Thema und lässt offen, wie es der Person damit geht. Bleibt die Antwort unbestimmt, "
         "bleibt auch der Klartext unbestimmt. Keine Bewertungswörter wie „positiv\" oder „negativ\" – sag in "
-        "gewöhnlichen Worten, was die Antwort sagt (etwa „Lust: wenig\", „Gefühle: eher Schweres\").\n"
+        "gewöhnlichen Worten, was die Antwort sagt (etwa „Lust: wenig\", „Gefühle: eher Schweres\"). "
+        # Log 10.12.2026: Aus einer Nichts-Antwort wurde im Klartext ein verstärktes
+        # Nichts – der Hinweis an die andere Seite las daraus Leere.
+        "Sagt eine Antwort, dass gerade nichts da ist, sagt der Klartext genau das: nichts Bestimmtes "
+        "(etwa „Gedanken: nichts Bestimmtes\") – nicht „gar nichts\", nicht „leer\" und keine Stimmung, "
+        "die fehlt.\n"
         'Antworte NUR mit JSON in dieser Form: {"antworten": [{"knopf": "…", "klartext": "…"}]}'
         f"{persona_config.sprache_anweisung()}"
     )

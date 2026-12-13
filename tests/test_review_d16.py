@@ -100,7 +100,7 @@ def test_auftrag_nennt_nur_satzanfaenge():
     # Nachbesserung: die Mängel stehen wörtlich im Auftrag
     system, _ = fp.reaktion_auf_stimmung(ANTWORT, FRAGE, bauform="ein_satz",
                                          nachbessern=["kündigt etwas an („x“)", "beginnt wie zuletzt mit „na schön“"])
-    assert "Dein erster Versuch ging so nicht: kündigt etwas an („x“); beginnt wie zuletzt mit „na schön“." in system
+    assert "So ging es bisher nicht: kündigt etwas an („x“); beginnt wie zuletzt mit „na schön“." in system
     assert "in der Form von oben" in system
     # Anrede setzt aus
     orig = pc.sklave_anrede
@@ -177,7 +177,8 @@ def test_netz_wiederholung():
     assert m == ["beginnt wie zuletzt mit „na schön“"], m
     # Wendung von zuletzt mitten im Satz (drei Wörter am Stück)
     m = st._reaktion_maengel("Gerade deshalb traue ich heute alles deiner Ruhe zu.", ALT_TEXTE, ANTWORT, FRAGE)
-    assert m == ["greift Wendungen von zuletzt wieder auf („traue ich heute“, „ich heute alles“)"], m
+    assert m == ["enthält Wortfolgen aus deinen letzten Reaktionen an ihn: „traue ich heute“, „ich heute alles“ "
+                 "– schreib sie diesmal nirgends, auch nicht abgewandelt"], m
     # … was aus Frage oder Antwort stammt, darf wiederkommen
     alt = ["Wie ruhig ist es denn wirklich?"]
     assert st._reaktion_maengel("Mich wundert, wie ruhig ist es bei dir.", alt, ANTWORT, FRAGE) == []
@@ -185,7 +186,8 @@ def test_netz_wiederholung():
     # Lieblingswendung: zwei Wörter am Stück, die in mindestens zwei der letzten Reaktionen standen
     oft = ["Das riecht nach Ausrede. Gut.", "Hm, es riecht nach mehr.", "Soso."]
     m = st._reaktion_maengel("Mir riecht nach Müdigkeit, was du da schreibst.", oft, ANTWORT, FRAGE)
-    assert m == ["greift Wendungen von zuletzt wieder auf („riecht nach“)"], m
+    assert m == ["enthält eine Wortfolge aus deinen letzten Reaktionen an ihn: „riecht nach“ "
+                 "– schreib sie diesmal nirgends, auch nicht abgewandelt"], m
     assert st._reaktion_maengel("Mir riecht nach Müdigkeit, was du da schreibst.", oft[:1] + ["Soso."], ANTWORT, FRAGE) == []
     # … reine Füllwort-Paare zählen nicht, und was er selbst gesagt hat, auch nicht
     fuell = ["Tja, das ist so eine Sache mit dir.", "Und morgen? Dann sehen wir, ob das ist, was du willst."]
@@ -236,8 +238,8 @@ async def test_reaktion_wird_nachgebessert():
         st.grok.simple = _modell([MIT_ANKUENDIGUNG, SAUBER])
         text, form = await st._reaktion_text("sklave", ANTWORT, FRAGE, "")
         assert (text, form) == (SAUBER, "lesen") and len(aufrufe) == 2
-        assert "Dein erster Versuch" not in aufrufe[0] and '"soso wieder"' in aufrufe[0]
-        assert "Dein erster Versuch ging so nicht: kündigt etwas an" in aufrufe[1]
+        assert "So ging es bisher nicht" not in aufrufe[0] and '"soso wieder"' in aufrufe[0]
+        assert "So ging es bisher nicht: kündigt etwas an" in aufrufe[1]
 
         # bleibt es bei der Ankündigung: alle Versuche, dann fällt der Satz weg
         aufrufe.clear()
@@ -330,7 +332,8 @@ async def test_reaktion_liegt_am_eintrag():
         antworten = AsyncMock()
         await st._antwort_verarbeiten(MagicMock(), sub, ANTWORT, antworten, frage=FRAGE)
         antworten.assert_awaited_once_with(SAUBER)
-        punkt, felder = db_progress.update_training.await_args.args
+        # erst die Reaktion, dann (seit D28) der Hinweis an die Dom-Seite
+        punkt, felder = db_progress.update_training.await_args_list[0].args
         assert punkt == "p1" and felder["reaktion"] == SAUBER and felder["reaktion_form"] in fp.reaktion_bauformen()
         assert felder["reaktion_form"] not in ("umdrehen", "nachhaken")      # nicht die Form der letzten Reaktionen
         assert state.get(sub)["message_history"][-1]["content"] == SAUBER
@@ -346,7 +349,8 @@ async def test_reaktion_liegt_am_eintrag():
         antworten = AsyncMock()
         await st._antwort_verarbeiten(MagicMock(), sub, ANTWORT, antworten, frage=FRAGE)
         antworten.assert_awaited_once_with(st.t("FALLBACK_STIMMUNG_REAKTION"))
-        db_progress.update_training.assert_not_awaited()
+        # keine Reaktion gemerkt (der Hinweis an die Dom-Seite schon, seit D28)
+        assert not any("reaktion" in c.args[1] for c in db_progress.update_training.await_args_list)
 
         # Merken scheitert → die Reaktion ist trotzdem draußen, der Hinweis geht weiter
         db_progress.update_training = AsyncMock(side_effect=RuntimeError("db weg"))

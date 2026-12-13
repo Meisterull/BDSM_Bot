@@ -70,6 +70,7 @@ _MODUL_VON = {
     "serie_variationen": "sub_nachrichten",
     "stimmung_abfragen": "stimmung_fragen",
     "stimmung_antworten": "stimmung_fragen",
+    "stimmung_hinweis_zuletzt": "bausteine",
     "stimmung_richtungen": "stimmung_fragen",
     "stimmungs_daten": "bausteine",
     "strafe_fuer_ablehnung": "sub_nachrichten",

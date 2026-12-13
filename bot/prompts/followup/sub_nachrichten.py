@@ -530,7 +530,8 @@ def reaktion_auf_stimmung(antwort: str, frage: str = "", klartext: str = "", *,
             auftrag += (f"- Die Anrede „{anrede}\" stand zuletzt in fast jeder Reaktion. Heute kommt sie NICHT "
                         f"vor – auch kein Ersatz dafür und kein angehängtes „du\" am Satzende.\n")
     if nachbessern:
-        auftrag += ("- Dein erster Versuch ging so nicht: " + "; ".join(nachbessern)
+        # „Dein erster Versuch“ stand auch über dem dritten (Log 10.12.2026).
+        auftrag += ("- So ging es bisher nicht: " + "; ".join(nachbessern)
                     + ". Schreib die Reaktion neu – in der Form von oben, ohne das.\n")
     system = (
         f"{bausteine._du_bist_dom()}. {bausteine._gross(bausteine._sub_mit_poss('dein'))} {anlass}. "

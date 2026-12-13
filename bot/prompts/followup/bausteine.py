@@ -38,12 +38,19 @@ def stimmungs_daten(antwort_label: str, antwort: str, frage: str = "", klartext:
 # Echt-Test behauptete er sonst gern, was „meistens" hilft).
 STIMMUNG_BEIM_GESAGTEN = (
     "Bleib bei dem, was gesagt wurde: Gib die Antwort nicht größer oder ernster wieder, als sie ist, "
-    "und unterstelle kein Gefühl, das nicht genannt wurde. Behaupte auch nichts darüber, wie die Person "
+    # Log 11.–13.12.2026: Aus „gut“ wurde im Hinweis dreimal „entspannt“.
+    "und unterstelle kein Gefühl, das nicht genannt wurde (aus „gut“ wird nicht „entspannt“). "
+    "Behaupte auch nichts darüber, wie die Person "
     "sonst ist oder was bei ihr meistens hilft – das weißt du nicht. "
     # Log 06.12.2026: eine Antwort ohne Richtung wurde als Belastung gedeutet.
     "Lässt die Antwort offen, ob es ihr eher gut oder eher schlecht geht (etwa eine bloße Menge wie "
     "„Alles“ oder „Vieles“), dann deute sie in keine Richtung – nicht als Überforderung und nicht als "
     "Hochstimmung. "
+    # Log 10.12.2026: Eine Nichts-Antwort wurde als Leere gelesen, samt Rat,
+    # nachzusehen, was los sei – als stimme etwas nicht.
+    "Heißt die Antwort „nichts“ (etwa „Gerade nichts“), ist gerade nichts Bestimmtes da – das ist kein "
+    "Zeichen für Leere, Rückzug oder ein Problem und nichts, dem jemand nachgehen müsste – nenn die Person "
+    "also nicht „leer“. "
     # Live-Befund 03.12.2026: der Hinweis übernahm den Knopftext wörtlich
     # („… ist gerade richtig <Knopftext> drauf“) – der Kopf zeigt ihn schon.
     "Die Antwort steht über deinem Text schon wörtlich: Wiederhol ihren Wortlaut nicht, sag in "
@@ -58,9 +65,28 @@ STIMMUNG_HINWEIS_INTENSITAET = (
     "Ruhe oder Erholung, dann rat zu etwas Ruhigem, Sanftem. Ist sie gut, rat NICHT zur Schonung (kein "
     "„ohne Druck“, „was Leichtes“, „ganz easy“) – dann darf sie ruhig mehr von ihm verlangen. "
     "Lässt seine Antwort offen, ob es ihm gut oder schlecht geht, rat zu keinem von beiden: Sag ihr, dass "
-    "es offen bleibt, und schlag etwas vor, das in beide Richtungen passt – etwa ihn kurz zu sich zu holen "
-    "und selbst zu sehen, wie er drauf ist."
+    "es offen bleibt, und schlag etwas Kleines vor, das weder schont noch fordert und bei dem sie selbst "
+    "merkt, wie er drauf ist – in deinen eigenen Worten. "
+    # Log 10.12.2026: Der Hinweis schrieb das Beispiel von hier fast wörtlich ab
+    # und hängte die Begründung gleich mit an („– das passt in beide Richtungen“).
+    "Das ist deine Auswahl-Logik: Schreib nicht hin, dass dein Vorschlag in beide Richtungen passt, für "
+    # Log 11.–13.12.2026: „das passt zu seiner Laune“, „passt gerade perfekt“, „das passt jetzt“.
+    "jeden Fall taugt, jetzt passt oder zu seiner Laune passt – begründe ihn gar nicht, auch nicht mit "
+    "„das passt“."
 )
+
+
+def stimmung_hinweis_zuletzt(anfaenge: list[str]) -> str:
+    """Abwechslung für den Hinweis an die Dom-Seite. Log 11.–13.12.2026: dreimal
+    fast derselbe Hinweis, weil er die letzten nicht kannte. Wie bei der
+    Reaktion an die Sub-Seite gehen nur die Satz- und Teilsatz-Anfänge der
+    letzten Hinweise hinein, keine Volltexte – die ankerten das Modell früher
+    genau auf die Formel, die es meiden sollte (Review D7, B1)."""
+    if not anfaenge:
+        return ""
+    gesperrt = ", ".join(f"„{a}“" for a in anfaenge)
+    return (f"Damit du dich nicht wiederholst: Beginne keinen Satz und keinen Teilsatz mit einer dieser "
+            f"Wortfolgen aus deinen letzten Hinweisen an sie: {gesperrt}. Sag es diesmal anders.")
 # Live-Befund 26.11.2026: Ein Wunsch nach Ruhe galt nicht als schlechte Stimmung –
 # der Tagesvorschlag kurz danach war hart. Ein Ruhe-Wunsch zählt jetzt wie eine
 # schlechte Stimmung: heute sanft.

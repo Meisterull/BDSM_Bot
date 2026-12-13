@@ -53,17 +53,36 @@ async def _arc_tag_anpassen(aufgabe: str, stimmung: str, sklave_profile: dict, d
         return None
 
 
-async def _belegte_kategorien(vorschlag: str, gewaehlt: list[str]) -> list[str]:
+async def _belegte_kategorien(vorschlag: str, gewaehlt: list[str], zusatz: list[str] | None = None) -> list[str]:
     """Von den gewählten Kategorien nur die, die der Vorschlagstext wirklich
     umsetzt (Live-Befund 16.11.2026: ein Ausstattungs-Impuls bestimmte die
     Szene, gespeichert wurden trotzdem alle gewählten Etiketten – die Rotation
     hielt eine Kategorie für „gerade dran gewesen", die im Text nicht vorkam).
+    `zusatz` = Kategorien, auf die ein Impuls zeigt (s. _impuls_kategorien) –
+    geprüft wie die gewählten.
     Gleiche Prüfung wie bei der Feedback-Buchung; bei Fehler die Auswahl."""
+    kandidaten = list(dict.fromkeys([k for k in list(gewaehlt or []) + list(zusatz or []) if k]))
     try:
-        return await kategorie_logik.kategorien_im_text_belegt(vorschlag, list(gewaehlt or []))
+        return await kategorie_logik.kategorien_im_text_belegt(vorschlag, kandidaten)
     except Exception:
         logger.exception("Kategorie-Beleg beim Speichern fehlgeschlagen – speichere die Auswahl.")
         return list(gewaehlt or [])
+
+
+def _impuls_kategorien(kombi_vorlieben: list | None, inventar_impuls: str | None) -> list[str]:
+    """Kategorien, auf die ein Kombi- oder Ausstattungs-Impuls zeigt. An solchen
+    Tagen bestimmt der Impuls die Szene, die vorab gewählten Kategorien kommen
+    oft gar nicht vor (Log 10.12.2026: an jedem Kombi-Tag seit 25.11. „0 im Text
+    belegt“ – gespeichert wurde nichts, die Rotation hielt das gespielte Thema
+    für frisch, und eine Rückmeldung zum Vorschlag traf kein Thema)."""
+    kats: list[str] = []
+    for zeile in kombi_vorlieben or []:
+        kats.extend(sorted(kategorie_logik.vorliebe_kategorien(zeile)))
+    # Ganzer Eintrag samt Klammer („Kerzen (Wachsspiel)“): Der Name allein trifft
+    # oft kein Stichwort. Was der Text nicht umsetzt, sortiert die Prüfung aus.
+    if inventar_impuls:
+        kats.extend(sorted(kategorie_logik.kategorien_in_text(inventar_impuls)))
+    return list(dict.fromkeys(kats))
 
 
 async def _save_tiny_task(vorschlag: str, kategorien: list[str], point_id: str | None = None,
@@ -789,7 +808,9 @@ async def _tiny_task_vorschlag_senden(bot: Bot, neuwurf_von: dict | None = None)
         point_id = str(uuid.uuid4())
         await telegram_helper.send_domina(bot, t(nachricht_key, vorschlag=vorschlag), parse_mode="Markdown",
                                           reply_markup=tagesvorschlag.knoepfe(point_id))
-        belegt = await _belegte_kategorien(vorschlag, gewaehlte_kategorien)
+        zusatz = [k for k in _impuls_kategorien(kwargs.get("kombi_vorlieben"), kwargs.get("inventar_impuls"))
+                  if k not in (gewaehlte_kategorien or [])]
+        belegt = await _belegte_kategorien(vorschlag, gewaehlte_kategorien, zusatz)
         await _save_tiny_task(vorschlag, belegt, point_id=point_id,
                               neuwurf=int(neuwurf_von.get("neuwurf", 0) or 0) + 1 if neuwurf_von else 0)
         if neuwurf_von:
@@ -802,11 +823,12 @@ async def _tiny_task_vorschlag_senden(bot: Bot, neuwurf_von: dict | None = None)
         if wunsch_aktiv and sklave_profile.get("wunsch_kategorien"):
             await privileg_effekte.verbrauche_wirkung("naechste_aus_wunsch")
         # Kategorienamen nur auf DEBUG (Log 08.12.2026) – auf INFO reichen die Zahlen.
-        logger.info("Task Vorschlag gesendet (%s%s, %d Kategorien gewählt, %d im Text belegt).",
+        logger.info("Task Vorschlag gesendet (%s%s, %d Kategorien gewählt%s, %d im Text belegt).",
                     "ausführlich" if ist_wochenende else "tiny", ", Neuwurf" if neuwurf_von else "",
-                    len(gewaehlte_kategorien or []), len(belegt or []))
-        logger.debug("Task Vorschlag – Kategorien gewählt: %s, im Text belegt: %s",
-                     gewaehlte_kategorien, belegt)
+                    len(gewaehlte_kategorien or []), f" + {len(zusatz)} vom Impuls" if zusatz else "",
+                    len(belegt or []))
+        logger.debug("Task Vorschlag – Kategorien gewählt: %s, vom Impuls: %s, im Text belegt: %s",
+                     gewaehlte_kategorien, zusatz, belegt)
         return point_id
     except Exception as e:
         logger.exception("Fehler beim Task Vorschlag")

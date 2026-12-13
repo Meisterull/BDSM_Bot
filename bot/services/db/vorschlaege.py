@@ -83,6 +83,23 @@ async def get_recent_stimmung_reaktionen(limit: int = 4, user_id: str = "sklave"
     return aus[:limit]
 
 
+async def get_recent_stimmung_hinweise(limit: int = 3, user_id: str = "sklave") -> list[str]:
+    """Die letzten Hinweise an die andere Seite zu Stimmungs-Antworten von
+    `user_id`, jüngste zuerst. Sie liegen wie die Reaktion am Stimmungs-Eintrag
+    (Feld `hinweis`); Einträge ohne Hinweis zählen nicht (Log 11.–13.12.2026:
+    drei Tage fast derselbe Hinweis, weil er die letzten nicht kannte)."""
+    results, _ = await kern._aio(kern.client.scroll,
+        collection_name="training",
+        scroll_filter=qm.Filter(must=[
+            qm.FieldCondition(key="user_id", match=qm.MatchValue(value=kern.mandanten_key(user_id))),
+            qm.FieldCondition(key="typ", match=qm.MatchValue(value="stimmung")),
+        ]),
+        limit=max(limit * 3, 10), order_by=qm.OrderBy(key="datum", direction="desc"),
+        with_payload=True, with_vectors=False,
+    )
+    return [p["hinweis"] for p in (r.payload or {} for r in results) if p.get("hinweis")][:limit]
+
+
 def _vorschlag_label(p: dict) -> str:
     """Kurzlabel eines gespeicherten Vorschlags für die "NICHT wiederholen"-Listen
     der Generator-Prompts – Volltexte dort ankern das Modell auf die eigene

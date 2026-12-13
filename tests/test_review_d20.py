@@ -68,7 +68,7 @@ def test_hinweis_intensitaet_verdrahtet():
     assert "Schonung" in fp.STIMMUNG_HINWEIS_INTENSITAET
     quelle = inspect.getsource(st._antwort_verarbeiten)
     assert "STIMMUNG_HINWEIS_INTENSITAET" in quelle
-    assert "system, antwort)" in quelle
+    assert "system, antwort, vorherige)" in quelle
     assert "Wortlaut" in fp.STIMMUNG_BEIM_GESAGTEN
 
 

@@ -1239,9 +1239,13 @@ def gewichtete_auswahl(
         # Slots wählbar, aber sie wird nicht bevorzugt – genau das geschah mit
         # einer am Vortag heruntergestuften Kategorie (Live-Befund 17.11.2026).
         fremd -= selten
-        # bevorzugt ein fremdes Thema, das auch nicht zuletzt schon dran war
-        fremd_frisch = {k for k in fremd if not (zc.get(k, set()) & recent_cluster)}
-        kandidaten = fremd_frisch or fremd
+        # Nur ein fremdes Thema, das nicht zuletzt schon dran war. Gibt es keins,
+        # bleibt der Slot frei: Die Garantie hat ihren Zweck gerade erfüllt, und
+        # ein „frisches Thema, heute BEVORZUGEN“ wäre eine Wiederholung mit
+        # Vorrang (Log 13.12.2026: Deckten die Vorlieben alle Themen außer einem
+        # ab, kam der Slot zu 95 % aus genau diesem Thema – auch an Tagen, an
+        # denen es gerade dran war; zwei fast gleiche Vorschläge in Folge).
+        kandidaten = {k for k in fremd if not (zc.get(k, set()) & recent_cluster)}
         if kandidaten:
             gew = {k: _gewicht(k) for k in kandidaten}
             pick = random.choices(list(gew.keys()), weights=list(gew.values()), k=1)[0]

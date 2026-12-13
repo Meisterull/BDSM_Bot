@@ -231,8 +231,12 @@ _BEFUND_FAMILIEN: tuple[re.Pattern, ...] = tuple(
         _WA + r"traurig|" + _WA + r"trauer|" + _WA + r"grie[fv]",
         r"(?<!un)belast|" + _WA + r"distress",
     ))
+# „gar nichts“ / „überhaupt nichts“ zählt als Verstärkung, wenn der Knopf sie
+# nicht selbst hat (Log 10.12.2026: Aus einer Nichts-Antwort wurde im Klartext
+# ein verstärktes Nichts, der Hinweis las daraus Leere).
 _STEIGERUNG = (r"sehr|stark(?:e[rsnm]?)?|st[äa]e?rker\w*|extrem\w*|v[öo]e?llig\w*|total\w*|massiv\w*|heftig\w*|"
                r"akut\w*|enorm\w*|hochgradig\w*|[äa]e?u(?:ß|ss)erst|zutiefst|"
+               r"gar(?=\s+(?:nichts|kein))|[üu]e?berhaupt(?=\s+(?:nichts|kein|nicht))|"
                r"very|extremely|totally|completely|deeply|strongly|severe\w*|utterly|intense\w*|highly")
 _STEIGERUNG_RE = re.compile(_WA + r"(?:" + _STEIGERUNG + r")(?![\wäöüß])", re.I)
 # Auf dem Knopf zählt auch die Umgangssprache als Verstärkung – wer „gar
@@ -763,10 +767,78 @@ def _ohne_antwort_satz(hinweis: str, antwort: str) -> str:
     return neu if len(neu) >= 20 else hinweis
 
 
-async def _hinweis_an_dom(daten, system: str, antwort: str = "") -> str:
+# Log 10.12.2026: Der Hinweis begründete seinen Vorschlag mit der Auswahl-Logik
+# aus dem Prompt („… – das passt in beide Richtungen“).
+_REGEL_ECHO_RE = re.compile(
+    r"\bbeiden?\s+Richtung(?:en)?\b"
+    # Ersatz-Begründungen: „– das passt jetzt am besten.“ (Echt-Test 10.12.),
+    # „das passt zu seiner Laune.“, „– passt gerade perfekt.“, „das passt
+    # jetzt.“ (Log 11.–13.12.2026). Nur als eigener Teilsatz am Satzende –
+    # „das passt gut zu ihm“ sagt etwas über die Sache selbst, „ob das passt“
+    # ist keine Begründung.
+    r"|(?:(?<=[–—,;-]\s)|(?<=[.!?…]\s)|(?<=\n)|^)(?:das\s+)?passt"
+    r"(?:\s+(?:jetzt|gerade|grade|heute))?(?:\s+(?:am\s+besten|gut|perfekt|genau|super))?"
+    r"(?:\s+zu\s+seiner\s+(?:Laune|Stimmung|Verfassung))?(?=\s*(?:[.!…]|$))"
+    r"|\bweil\s+(?:die|seine)\s+(?:Stimmung|Laune)\s+(?:gerade\s+|jetzt\s+)?passt(?=\s*(?:[.!…]|$))", re.I)
+# Ebenda: Aus einer Nichts-Antwort wurde im Hinweis Leere. Zählt nur, wenn weder
+# Frage noch Antwort noch Klartext von Leere sprechen.
+_LEER_RE = re.compile(r"(?<![\wäöüß])leer", re.I)
+_HINWEIS_MANGEL_GEWICHT = {"dritte Person": 3, "Leere": 2, "Antwort im Wortlaut": 1, "Auswahl-Logik": 1,
+                           "wie zuletzt": 1}
+_HINWEIS_MERKE = 3           # so viele letzte Hinweise zählen als „zuletzt"
+_TEILSATZ_TRENNER_RE = re.compile(r"\s+[–—-]\s+|[,;]\s+")
+
+
+def _ohne_regel_echo(hinweis: str) -> str:
+    """Letztes Netz: Steht die Begründung „passt in beide Richtungen“ als Teilsatz
+    da (hinter Gedankenstrich, Komma oder Strichpunkt), fällt dieser Teilsatz
+    weg; steht sie allein im Satz, der ganze Satz. Bliebe zu wenig übrig, gilt
+    der Text, wie er ist."""
+    if not _REGEL_ECHO_RE.search(hinweis or ""):
+        return hinweis
+    teile = re.split(r"(?<=[.!?…])(\s+)", (hinweis or "").strip())
+    aus = []
+    for i in range(0, len(teile), 2):
+        satz, luecke = teile[i], (teile[i + 1] if i + 1 < len(teile) else "")
+        m = _REGEL_ECHO_RE.search(satz)
+        if m:
+            davor = list(_TEILSATZ_TRENNER_RE.finditer(satz, 0, m.start()))
+            if not davor:
+                continue                                   # der ganze Satz ist Begründung
+            start = davor[-1].start()
+            danach = _TEILSATZ_TRENNER_RE.search(satz, m.end())
+            if danach:
+                satz = satz[:start] + satz[danach.start():]
+            else:
+                ende = re.search(r"[.!?…]+$", satz)
+                satz = satz[:start].rstrip() + (ende.group() if ende else ".")
+        aus.append(satz + luecke)
+    neu = "".join(aus).strip()
+    return neu if len(neu) >= 20 else hinweis
+
+
+def _hinweis_wie_zuletzt(text: str, vorherige: list[str] | None, eigen: str = "") -> list[str]:
+    """Was der Hinweis von den letzten übernimmt: gleiche Satz-/Teilsatz-Anfänge
+    und Wortfolgen aus drei Wörtern. Was aus Frage, Antwort oder Klartext
+    stammt (`eigen`), zählt nicht (Log 11.–13.12.2026: dreimal derselbe
+    Einstieg und derselbe Rat in fast denselben Worten)."""
+    if not vorherige or not text:
+        return []
+    eigene_paare = set(_wortfolgen(eigen, 2))
+    alte_anfaenge = {a for v in vorherige for a in fp.teilsatz_anfaenge(v)} - eigene_paare
+    gleich = [a for a in fp.teilsatz_anfaenge(text) if a in alte_anfaenge]
+    alt = {f for v in vorherige for f in _wortfolgen(v)} - set(_wortfolgen(eigen))
+    wieder = [f for f in dict.fromkeys(_wortfolgen(text)) if f in alt
+              and not any(f.startswith(g) for g in gleich)]
+    return gleich + wieder
+
+
+async def _hinweis_an_dom(daten, system: str, antwort: str = "", vorherige: list[str] | None = None) -> str:
     """Hinweis-Gedanke für die Dom-Seite; spricht der Entwurf von ihr in der
-    dritten Person oder wiederholt er die Antwort im Wortlaut, gibt es einen
-    zweiten Versuch mit genau diesen Mängeln."""
+    dritten Person, wiederholt er die Antwort im Wortlaut, spricht er von Leere,
+    begründet er mit der Auswahl-Logik oder übernimmt er Wortfolgen aus den
+    letzten Hinweisen (`vorherige`, jüngste zuerst), gibt es einen zweiten
+    Versuch mit genau diesen Mängeln."""
     def _maengel(text: str) -> list[tuple[str, str]]:
         """(Etikett fürs Log, Satz für den zweiten Versuch)."""
         m = []
@@ -778,6 +850,20 @@ async def _hinweis_an_dom(daten, system: str, antwort: str = "") -> str:
             m.append(("Antwort im Wortlaut",
                       f"Dein letzter Entwurf wiederholte seine Antwort „{antwort.strip()}“ im Wortlaut. Die steht "
                       "schon über deinem Text – sag in eigenen Worten, was sie heißt."))
+        if _LEER_RE.search(text or "") and not _LEER_RE.search(str(daten or "")):
+            m.append(("Leere",
+                      "Dein letzter Entwurf sprach von Leere. Die Antwort sagt nur, dass gerade nichts Bestimmtes "
+                      "da ist – sag das in eigenen Worten, ohne „leer“."))
+        if _REGEL_ECHO_RE.search(text or ""):
+            m.append(("Auswahl-Logik",
+                      "Dein letzter Entwurf begründete deinen Vorschlag damit, dass er passt. Das ist deine "
+                      "Auswahl-Logik – lass die Begründung weg und schreib nur den Gedanken selbst."))
+        wie = _hinweis_wie_zuletzt(text, vorherige, str(daten or ""))
+        if wie:
+            # So benannt wie bei der Reaktion an die Sub-Seite (Echt-Test 13.12.2026).
+            m.append(("wie zuletzt",
+                      "Dein letzter Entwurf enthielt Wortfolgen aus deinen letzten Hinweisen an sie: „"
+                      + "“, „".join(wie[:3]) + "“ – schreib sie diesmal nirgends, auch nicht abgewandelt."))
         return m
 
     hinweis = _hinweis_bereinigt(await grok.simple(daten, system=system))
@@ -792,9 +878,14 @@ async def _hinweis_an_dom(daten, system: str, antwort: str = "") -> str:
     except Exception:
         logger.warning("Stimmungs-Hinweis: zweiter Versuch fehlgeschlagen – der erste gilt.", exc_info=True)
         zweiter = ""
-    # Die Anrede wiegt schwerer als der Wortlaut: ein zweiter Versuch, der wieder
-    # von ihr in der dritten Person spricht, gilt nur, wenn der erste das auch tat.
-    if not zweiter or (_spricht_ueber_dom(zweiter) and not _spricht_ueber_dom(hinweis)):
+    # Der zweite Versuch gilt, solange er nicht schwerer wiegt als der erste. Die
+    # Anrede wiegt am schwersten, dann Leere; Wortlaut und Auswahl-Logik lassen
+    # sich unten noch herausschneiden. (Echt-Test 10.12.2026: Ein zweiter Versuch
+    # gegen den Wortlaut sprach von Leere und wurde ungeprüft genommen.)
+    def _gewicht(text: str) -> int:
+        return sum(_HINWEIS_MANGEL_GEWICHT.get(e, 1) for e, _ in _maengel(text))
+
+    if not zweiter or _gewicht(zweiter) > _gewicht(hinweis):
         ergebnis = hinweis
     else:
         ergebnis = zweiter
@@ -803,7 +894,10 @@ async def _hinweis_an_dom(daten, system: str, antwort: str = "") -> str:
         if ohne != ergebnis:
             logger.info("Stimmungs-Hinweis: Satz, der nur seine Antwort wiederholte, gestrichen.")
         ergebnis = ohne
-    return ergebnis
+    ohne = _ohne_regel_echo(ergebnis)
+    if ohne != ergebnis:
+        logger.info("Stimmungs-Hinweis: Begründung mit der Auswahl-Logik gestrichen.")
+    return ohne
 
 
 def _hinweis_text(schluessel: str, hinweis: str, antwort: str, frage: str = "", klartext: str = "",
@@ -997,7 +1091,12 @@ def _reaktion_maengel(text: str, vorherige: list[str], antwort: str, frage: str 
     wieder = [f for f in dict.fromkeys(_wortfolgen(text) + _wortfolgen(text, 2)) if f in alt_folgen
               and not any(f.startswith(g) or g.startswith(f) for g in gleiche)]
     if wieder:
-        maengel.append("greift Wendungen von zuletzt wieder auf („" + "“, „".join(wieder[:3]) + "“)")
+        # Log 11.12.2026: „greift Wendungen von zuletzt wieder auf („…“)“ – drei
+        # Versuche, dreimal dieselbe Wortfolge. So benannt blieb sie im Echt-Test
+        # in 2 von 48 Versuchen stehen, vorher in 16 von 48.
+        maengel.append(("enthält eine Wortfolge" if len(wieder) == 1 else "enthält Wortfolgen")
+                       + " aus deinen letzten Reaktionen an ihn: „" + "“, „".join(wieder[:3])
+                       + "“ – schreib sie diesmal nirgends, auch nicht abgewandelt")
     elif not gleiche and _zu_aehnlich(text, vorherige):
         maengel.append("ist einer der letzten Reaktionen zu ähnlich")
     return maengel
@@ -1068,7 +1167,9 @@ async def _reaktion_text(rolle: str, antwort: str, frage: str, klartext: str) ->
         logger.info("Stimmungs-Reaktion mit Mängeln (Versuch %d, Form '%s': %s)%s", versuch, form,
                     "; ".join(_ohne_zitate(m) for m in maengel),
                     " – noch einmal." if versuch < _REAKTION_VERSUCHE else ".")
-        hinweis = maengel
+        # Alle bisherigen Mängel mitgeben (Log 10.12.2026: der dritte Versuch
+        # kannte nur den Mangel des zweiten, nicht mehr den des ersten).
+        hinweis = list(dict.fromkeys((hinweis or []) + maengel))
     if not beste or not beste[0]:
         raise ValueError("Stimmungs-Reaktion leer")
     text = beste[0]
@@ -1135,6 +1236,13 @@ async def _antwort_verarbeiten(bot, chat_id: str, antwort: str, antworten, *,
     from bot.prompts import coach_persona
     anlass = ("Der Sklave hat auf die Frage nach seiner Stimmung geantwortet." if frage
               else "Der Sklave hat sich von sich aus mit seiner Stimmung gemeldet.")
+    try:
+        vorherige = await qdrant.get_recent_stimmung_hinweise(limit=_HINWEIS_MERKE, user_id=rolle)
+    except Exception as e:
+        logger.warning("Letzte Stimmungs-Hinweise nicht ladbar (keine Abwechslungs-Vorgabe): %s", e)
+        vorherige = []
+    zuletzt = fp.stimmung_hinweis_zuletzt(
+        list(dict.fromkeys(a for v in vorherige for a in fp.teilsatz_anfaenge(v))))
     system = (
         f"{anlass}\n\n"
         f"{coach_persona.fuer_coach_prompt()}\n\n"
@@ -1142,12 +1250,13 @@ async def _antwort_verarbeiten(bot, chat_id: str, antwort: str, antworten, *,
         f"konkreten Gedanken, wie sie darauf eingehen könnte. 1-3 Sätze, du-Form, "
         f"kein Bericht-Format, keine Floskeln.\n"
         f"{fp.STIMMUNG_BEIM_GESAGTEN}\n{fp.STIMMUNG_HINWEIS_INTENSITAET}\n{fp.MITTEILUNG_OHNE_RUECKFRAGE}"
+        + (f"\n{zuletzt}" if zuletzt else "")
     )
     try:
         hinweis = await _hinweis_an_dom(
             fp.stimmungs_daten("Seine Stimmungs-Nachricht", antwort, frage, klartext,
                                frage_label="Die Frage an ihn"),
-            system, antwort)
+            system, antwort, vorherige)
         await telegram_helper.send_domina(
             bot, _hinweis_text("STIMMUNG_HINWEIS_AN_DOMINA", hinweis, antwort, frage, klartext),
             parse_mode="Markdown",
@@ -1155,6 +1264,13 @@ async def _antwort_verarbeiten(bot, chat_id: str, antwort: str, antworten, *,
         logger.info("Stimmungs-Hinweis an Domina gesendet.")
     except Exception as e:
         logger.error("Fehler beim Stimmungs-Hinweis: %s", e)
+        return
+    # Hinweis an den Stimmungs-Eintrag: die nächsten setzen sich davon ab.
+    if punkt_id:
+        try:
+            await qdrant.update_training(punkt_id, {"hinweis": hinweis})
+        except Exception as e:
+            logger.warning("Stimmungs-Hinweis nicht am Eintrag gemerkt: %s", e)
 
 async def _vanilla_reaktion_und_hinweis(bot, chat_id: str, rolle: str, antwort: str, antworten,
                                         frage: str = "", klartext: str = "") -> None:
